@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
-import { check, edit, pngHeader } from './codex.mjs';
+import { check, edit, pngHeader, roles } from './codex.mjs';
 
 const files = {
   '/': 'index.html',
@@ -13,10 +13,41 @@ const files = {
 };
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
 function decode(value) {
+  if (typeof value !== 'string') throw Error('Expected a PNG image.');
   const png = Buffer.from(value, 'base64');
   if (!png.subarray(0, 8).equals(pngHeader) || png.length < 24)
     throw new Error('Invalid PNG crop.');
   return png;
+}
+
+function decodeReferences(items = []) {
+  if (!Array.isArray(items) || items.length > 3)
+    throw Error('Attach up to three reference photos.');
+  const seen = new Set();
+  return items.map((item) => {
+    const { number, role, image } = item ?? {};
+    if (
+      ![1, 2, 3].includes(number) ||
+      seen.has(number) ||
+      typeof role !== 'string' ||
+      !Object.hasOwn(roles, role)
+    )
+      throw Error('Invalid reference number or role.');
+    seen.add(number);
+    const data = decode(image);
+    const width = data.readUInt32BE(16),
+      height = data.readUInt32BE(20);
+    if (
+      !width ||
+      !height ||
+      width > 1024 ||
+      height > 1024 ||
+      data.length > 5 * 1024 ** 2 ||
+      data.toString('ascii', 12, 16) !== 'IHDR'
+    )
+      throw Error('Invalid reference photo dimensions.');
+    return { number, role, image: data };
+  });
 }
 
 export async function start(backend = { check, edit }, config = {}) {
@@ -66,8 +97,16 @@ export async function start(backend = { check, edit }, config = {}) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks));
-      const prompt = body.prompt?.trim();
-      if (!prompt || prompt.length > 1800) return reply(400, 'Enter an edit description.');
+      let references;
+      try {
+        references = decodeReferences(body.references);
+      } catch (e) {
+        return reply(400, e.message);
+      }
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      if (!prompt && !references.some((r) => r.role !== 'general'))
+        return reply(400, 'Describe the edit or choose a reference role.');
+      if (prompt.length > 1800) return reply(400, 'Keep the description under 1,801 characters.');
       const photo = decode(body.photo),
         mask = decode(body.mask);
       if (!photo.subarray(16, 24).equals(mask.subarray(16, 24)))
@@ -83,6 +122,7 @@ export async function start(backend = { check, edit }, config = {}) {
         const image = await backend.edit({
           photo,
           mask,
+          references,
           prompt,
           signal: controller.signal,
           onProgress: (msg) => {

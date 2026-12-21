@@ -24,7 +24,23 @@ const local = await start({
   edit: async (data) => {
     calls++;
     sentMask = PNG.sync.read(data.mask);
-    assert.equal(data.prompt, 'blue circle');
+    if (calls === 1) {
+      assert.equal(data.prompt, 'blue circle');
+      assert.deepEqual(data.references, []);
+    } else {
+      assert.equal(data.prompt, '');
+      assert.deepEqual(
+        data.references.map((r) => [r.number, r.role]),
+        [
+          [1, 'face'],
+          [3, 'body'],
+        ],
+      );
+      const samples = data.references.map((r) => PNG.sync.read(r.image));
+      assert.equal(samples[0].data[0], 230);
+      assert.equal(samples[1].data[0], 97);
+      assert.equal(samples[1].width, 1024);
+    }
     return output;
   },
 });
@@ -82,11 +98,33 @@ try {
   assert(changed > 10000 && outside > 150000);
   assert(final.data[4 * (256 * 512 + 256) + 2] > 130);
   console.log({ outside, inside, changed });
+  await page.click('#clear');
+  await page.fill('#prompt', '');
+  const ref = { name: 'private.png', mimeType: 'image/png', buffer: PNG.sync.write(original) };
+  const large = new PNG({ width: 1600, height: 900 });
+  for (let i = 0; i < large.data.length; i += 4) large.data.set([97, 180, 92, 255], i);
+  await page.setInputFiles('#referenceFile', [ref, ref, { ...ref, buffer: PNG.sync.write(large) }]);
+  await page.waitForSelector('#role3');
+  assert(await page.isDisabled('#addReference'));
+  assert(await page.isDisabled('#generate'));
+  await page.click('[aria-label="Remove reference 2"]');
+  await page.selectOption('#role1', 'face');
+  await page.selectOption('#role3', 'body');
+  assert(await page.isEnabled('#generate'));
+  await page.screenshot({ path: '.build/references.png' });
+  await page.click('#generate');
+  await page.waitForSelector('#after');
+  assert.equal(calls, 2);
   await page.click('#apply');
   await page.click('#plus');
   await page.click('#fit');
   await page.setViewportSize({ width: 390, height: 840 });
   await page.screenshot({ path: '.build/small.png', fullPage: true });
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.setInputFiles('#file', ref);
+  await page.waitForSelector('#role1', { state: 'detached' });
+  assert.equal(await page.locator('.reference').count(), 0);
+  console.log('Role-only generation, stable labels, resize and new-photo reset passed');
 } finally {
   await browser.close();
   local.close();

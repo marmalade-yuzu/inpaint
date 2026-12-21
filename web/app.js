@@ -133,12 +133,121 @@ $('pairForm').onsubmit = async (e) => {
     $('pairButton').disabled = false;
   }
 };
+let references = [];
+let importing = false;
+const guided = () => references.some((r) => r.role !== 'general');
+
+function referenceHints() {
+  const hasRole = guided();
+  let hint = 'Optional · Add or drop up to 3 photos here.';
+  if (references.length)
+    hint = 'Choose a role or mention Reference ' + references[0].number + ' in the prompt.';
+  if (hasRole) hint = 'The prompt is optional with a role selected.';
+  if (references.some((r) => r.role === 'face'))
+    hint = 'Paint over the face. Leave hair outside the mask to keep it.';
+  if (references.some((r) => r.role === 'body'))
+    hint = 'Paint the original outline and leave room inside the mask for the new shape.';
+  $('referenceHint').textContent = hint;
+  $('prompt').placeholder = hasRole
+    ? 'Optional details, such as “keep the original lighting”…'
+    : references.length
+      ? 'Use the jacket from Reference ' + references[0].number + '…'
+      : 'Remove the object and fill in the background…';
+  controls();
+}
+
+function displayReferences() {
+  $('referenceList').replaceChildren(
+    ...references.map((ref) => {
+      const row = $('referenceRow').content.firstElementChild.cloneNode(true);
+      const img = row.querySelector('img');
+      img.src = 'data:image/png;base64,' + ref.image;
+      img.alt = ref.name;
+      const label = row.querySelector('label');
+      const select = row.querySelector('select');
+      label.textContent = 'Reference ' + ref.number;
+      select.id = label.htmlFor = 'role' + ref.number;
+      select.value = ref.role;
+      select.onchange = () => {
+        ref.role = select.value;
+        referenceHints();
+      };
+      const remove = row.querySelector('button');
+      remove.setAttribute('aria-label', 'Remove reference ' + ref.number);
+      remove.onclick = () => {
+        references = references.filter((r) => r !== ref);
+        displayReferences();
+      };
+      return row;
+    }),
+  );
+  referenceHints();
+}
+
+async function readPhoto(file) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+    throw Error('Choose a JPEG, PNG or WebP photo.');
+  const photo = await createImageBitmap(file);
+  if (photo.width * photo.height > 64e6 || Math.max(photo.width, photo.height) > 16384) {
+    photo.close();
+    throw Error('This photo is too large for the editor. Try a smaller copy.');
+  }
+  return photo;
+}
+
+async function addReferences(files) {
+  if (!files.length || importing || job) return;
+  if (files.length + references.length > 3) return message('Attach up to three reference photos.');
+  importing = true;
+  controls();
+  try {
+    const next = references.slice();
+    for (const file of files) {
+      const photo = await readPhoto(file);
+      try {
+        const ratio = Math.min(1, 1024 / Math.max(photo.width, photo.height));
+        const out = canvas(
+          Math.max(1, Math.round(photo.width * ratio)),
+          Math.max(1, Math.round(photo.height * ratio)),
+        );
+        const g = out.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(photo, 0, 0, out.width, out.height);
+        const number = [1, 2, 3].find((n) => !next.some((r) => r.number === n));
+        const image = out.toDataURL('image/png').split(',')[1];
+        if (!image) throw Error('Could not prepare that reference.');
+        next.push({ number, role: 'general', image, name: file.name });
+      } finally {
+        photo.close();
+      }
+    }
+    references = next.sort((a, b) => a.number - b.number);
+    message();
+    displayReferences();
+  } catch (e) {
+    message(e.message);
+  } finally {
+    importing = false;
+    controls();
+  }
+}
+$('addReference').onclick = () => $('referenceFile').click();
+$('referenceFile').onchange = (e) => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  addReferences(files);
+};
+
 function controls() {
   const busy = !!job,
     locked = busy || !!result;
-  $('open').disabled = busy;
+  $('open').disabled = $('choose').disabled = busy || importing;
+  $('addReference').disabled = busy || importing || references.length >= 3;
+  for (const el of $('referenceList').querySelectorAll('select,button'))
+    el.disabled = busy || importing;
   $('save').disabled = busy || !(result || dirty);
-  $('generate').disabled = !ready || busy || !hasMask || !$('prompt').value.trim();
+  $('generate').disabled =
+    !ready || busy || importing || !hasMask || (!guided() && !$('prompt').value.trim());
   $('action').textContent = result ? 'Generate again' : 'Generate edit';
   $('undo').disabled = locked || !edits.length;
   $('redo').disabled = locked || !future.length;
@@ -339,15 +448,17 @@ window.onbeforeunload = (e) => {
   }
 };
 async function openPhoto(file) {
-  if (!file || job) return;
+  if (!file || job || importing) return;
   if (unsaved() && !confirm('Open another photo and discard unsaved edits?')) return;
+  importing = true;
+  controls();
   try {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-      throw Error('Choose a JPEG, PNG or WebP photo.');
-    const photo = await createImageBitmap(file);
+    const photo = await readPhoto(file);
     const { width: w, height: h } = photo;
-    if (w * h > 64e6 || Math.max(w, h) > 16384)
-      throw Error('This photo is too large for the editor. Try a smaller copy.');
+    if (loaded) {
+      references = [];
+      displayReferences();
+    }
     for (const c of [base, mask]) {
       c.width = w;
       c.height = h;
@@ -375,6 +486,9 @@ async function openPhoto(file) {
     replay();
   } catch (e) {
     message(e.message);
+  } finally {
+    importing = false;
+    controls();
   }
 }
 $('choose').onclick = $('open').onclick = () => $('file').click();
@@ -382,17 +496,24 @@ $('file').onchange = (e) => {
   openPhoto(e.target.files[0]);
   e.target.value = '';
 };
+function clearDrop() {
+  stage.classList.remove('over');
+  $('references').classList.remove('over');
+}
 window.ondragover = (e) => {
   e.preventDefault();
-  stage.classList.add('over');
+  const toReference = $('references').contains(e.target);
+  stage.classList.toggle('over', !toReference);
+  $('references').classList.toggle('over', toReference);
 };
 window.ondragleave = (e) => {
-  if (!e.relatedTarget) stage.classList.remove('over');
+  if (!e.relatedTarget) clearDrop();
 };
 window.ondrop = (e) => {
   e.preventDefault();
-  stage.classList.remove('over');
-  openPhoto(e.dataTransfer.files[0]);
+  clearDrop();
+  if ($('references').contains(e.target)) addReferences(Array.from(e.dataTransfer.files));
+  else openPhoto(e.dataTransfer.files[0]);
 };
 
 function crop(c, { x, y, w, h }) {
@@ -461,6 +582,7 @@ $('generate').onclick = async () => {
       body: JSON.stringify({
         photo: crop(base, box),
         mask: crop(mask, box),
+        references: references.map(({ number, role, image }) => ({ number, role, image })),
         prompt: $('prompt').value,
       }),
     });
@@ -506,6 +628,7 @@ $('save').onclick = () => {
 };
 window.onkeydown = (e) => {
   if ($('pairing').open || $('sharing').open) return;
+  if (e.target.tagName === 'SELECT') return;
   if (e.target.tagName === 'TEXTAREA') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();
     return;

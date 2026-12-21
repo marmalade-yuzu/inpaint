@@ -4,9 +4,20 @@ A single-purpose local photo editor. Open Inpaint from your Mac’s Applications
 
 Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
 
+## Reference photos
+
+1. Open the photo to edit and paint the area that may change.
+2. Under **Reference photos**, choose **Add** or drop up to three images into that section. Dropping a file on the main canvas opens it as a new target.
+3. Choose **Face**, **Body shape**, **Outfit**, **Pose** or **Style** for each reference. Add a prompt if you want finer control. With **Use prompt**, describe the feature you want from the numbered photo.
+4. Select **Generate edit** and compare the result. Reference matching is generative, so identity and proportions can vary.
+
+For a face edit, mask the facial features and keep the hair outside the selection if you want it unchanged. For a body shape edit, include the existing silhouette and enough room for the intended outline. You can combine roles, for example “Use the face from Reference 1 and proportions from Reference 2. Keep the pose and outfit.”
+
+Each reference is resized locally to at most 1,024 pixels on its longest side. The full reference frame accompanies each generation until you remove it or open a new target. Cropping sensitive details before attaching a reference limits what gets sent. Use Tailscale for encrypted access from another device.
+
 ## How it works
 
-The browser decodes JPEG, PNG and WebP into an 8-bit sRGB canvas. The launcher opens a loopback URL with a per-run token. It checks the local Codex sign-in and refuses API-key sessions. Generating sends the prompt, a crop with context and a black-and-white mask to OpenAI through Codex. The crop can cover the whole photo on small images or large selections. Requests use your plan allowance. Cancel stops the local request but may not prevent usage. The helper removes its temporary input files when the request ends. Codex can retain its generated images and logs locally.
+The browser decodes JPEG, PNG and WebP into an 8-bit sRGB canvas. The launcher opens a loopback URL with a per-run token. It checks the local Codex sign-in and refuses API-key sessions. Generating sends the prompt, a crop with context, a black-and-white mask and any attached reference images to OpenAI through Codex. The crop can cover the whole photo on small images or large selections. Requests use your plan allowance. Cancel stops the local request but may not prevent usage. The helper removes its temporary input files when the request ends. Codex can retain its generated images and logs locally.
 
 The browser resizes the generated crop to fit and copies RGB only where brush coverage reaches 50 percent. It preserves the original canvas alpha and all unselected pixels. Optional tone matching estimates a color shift from the unpainted context and applies it only inside the mask. The model can still move objects within the patch. Check alignment and seams before saving. Transparency, high bit depth, color management and JPEG decoding can affect comparisons to the source file. PNG output does not preserve original camera metadata or a layered edit history. No claims are made about AI labels.
 

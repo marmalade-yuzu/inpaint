@@ -476,3 +476,63 @@ dialog button.dark {
 #devices {
   font-size: 13px;
 }
+#references {
+  margin: -8px 0 19px;
+}
+#references.over {
+  outline: 2px dashed var(--coral);
+  outline-offset: 6px;
+  background: #fff5f2;
+}
+#addReference {
+  height: 31px;
+  padding: 0 10px;
+  gap: 3px;
+}
+#referenceHint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 7px;
+}
+.reference {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 54px 1fr 30px;
+  align-items: center;
+  gap: 10px;
+}
+.reference img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f1f1ef;
+}
+.reference label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.reference select {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  padding: 4px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  font-size: 13px;
+}
+.reference button {
+  font-size: 21px;
+  color: var(--muted);
+  font-weight: 400;
+}
+aside:has(.reference) textarea {
+  height: 82px;
+}
+aside:has(.reference) hr {
+  margin: 18px 0;
+}

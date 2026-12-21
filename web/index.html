@@ -142,6 +142,41 @@
         <input id="size" type="range" min="1" max="400" value="60" />
         <div id="tip"><span></span>Only the painted area will change.</div>
         <hr />
+        <section id="references" aria-label="Reference photos">
+          <div class="row">
+            <h2>Reference photos</h2>
+            <span class="spacer"></span>
+            <button id="addReference" class="light" title="Attach up to three photos">
+              <span data-icon="plus"></span>Add
+            </button>
+          </div>
+          <input
+            id="referenceFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            hidden
+          />
+          <div id="referenceList"></div>
+          <p id="referenceHint">Optional · Add or drop up to 3 photos here.</p>
+        </section>
+        <template id="referenceRow">
+          <div class="reference">
+            <img alt="" draggable="false" />
+            <div>
+              <label></label>
+              <select>
+                <option value="general">Use prompt</option>
+                <option value="face">Face</option>
+                <option value="body">Body shape</option>
+                <option value="outfit">Outfit</option>
+                <option value="pose">Pose</option>
+                <option value="style">Style</option>
+              </select>
+            </div>
+            <button type="button">×</button>
+          </div>
+        </template>
         <h2><label for="prompt">Describe the edit</label></h2>
         <textarea
           id="prompt"
@@ -156,8 +191,8 @@
         >
         <button id="apply" class="light" hidden>Keep edit &amp; paint again</button>
         <p class="note">
-          Uses your ChatGPT allowance through Codex. The crop and mask go to OpenAI when you
-          generate.
+          Generating sends the crop, mask and any attached references to OpenAI using your ChatGPT
+          allowance.
         </p>
         <div id="error" role="alert" hidden></div>
         <div class="spacer"></div>
