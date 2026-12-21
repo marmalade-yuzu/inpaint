@@ -1,7 +1,7 @@
 // Exercise the shipped .cmd launcher from a folder containing spaces. Use
 // a private dummy profile and npm-style Codex fixture, never a real login.
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -35,6 +35,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
 );
 const env = {
   ...process.env,
+  INPAINT_NO_BROWSER: '1',
   USERPROFILE: profile,
   APPDATA: join(profile, 'AppData', 'Roaming'),
   LOCALAPPDATA: join(profile, 'AppData', 'Local'),
@@ -65,7 +66,9 @@ try {
   };
   const get = (path) => fetch(url.origin + path, { headers, signal: AbortSignal.timeout(15000) });
   assert.match(await (await get('/')).text(), /Inpaint/);
-  assert.equal((await get('/ready?provider=openai')).status, 200);
+  const ready = await get('/ready?provider=openai');
+  assert.equal(ready.status, 200, await ready.text());
+  console.log('Mock Codex sign-in passed.');
   const photo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   const res = await fetch(url.origin + '/edit', {
@@ -74,12 +77,12 @@ try {
     body: JSON.stringify({ photo, mask: photo, prompt: 'smoke test' }),
     signal: AbortSignal.timeout(15000),
   });
-  assert.equal(res.status, 200);
+  if (!res.ok) throw Error('Edit failed: ' + (await res.text()));
   assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), photo);
   console.log(
     'Windows launcher, bundled Node, local editor, mock Codex and PNG round trip passed.',
   );
 } finally {
   if (child.exitCode === null && !child.signalCode)
-    execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F']);
+    spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'inherit' });
 }

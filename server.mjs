@@ -197,7 +197,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('Private editor link (do not share)');
   }
   console.log(app.url);
-  if (process.argv.includes('--open')) {
+  if (process.argv.includes('--open') && process.env.INPAINT_NO_BROWSER !== '1') {
     const [command, ...args] =
       process.platform === 'win32'
         ? [join(process.env.SystemRoot, 'System32', 'rundll32.exe'), 'url.dll,FileProtocolHandler']

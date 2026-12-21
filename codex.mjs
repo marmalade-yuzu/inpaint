@@ -27,7 +27,8 @@ export async function check() {
   try {
     return await session(dir, null, AbortSignal.timeout(25000), () => {});
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    // Windows can briefly hold the workspace open as the CLI exits.
+    await rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
 }
 

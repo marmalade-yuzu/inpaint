@@ -43,6 +43,7 @@ export async function withImages({ photo, mask, references = [] }, run) {
     for (const [i, data] of files.entries()) await writeFile(paths[i], data, { mode: 0o600 });
     return await run(dir, paths);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    // Windows can briefly hold the workspace open as the CLI exits.
+    await rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
 }
