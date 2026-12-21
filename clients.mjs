@@ -1,6 +1,7 @@
+import { paths } from './provider-paths.mjs';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, win32 } from 'node:path';
 
@@ -119,7 +120,23 @@ async function storeCodex(env) {
 
 async function* installedClients(name) {
   const env = clientEnv();
+  const custom = paths.resolve(name);
+  if (custom) {
+    yield { file: custom, args: [], env, desktop: false };
+    return;
+  }
   if (!windows) {
+    for (const directory of env.PATH.split(delimiter)) {
+      const file = join(directory, name);
+      try {
+        accessSync(file, constants.X_OK);
+        if (!statSync(file).isFile()) continue;
+      } catch {
+        continue;
+      }
+      yield { file, args: [], env, desktop: false };
+      return;
+    }
     yield { file: name, args: [], env, desktop: false };
     return;
   }
@@ -171,6 +188,12 @@ export function providerClient(name, probe, discover = installedClients) {
     async check() {
       const { desktop, modelsOnly } = await refresh();
       return { desktop: !!desktop, modelsOnly: !!modelsOnly };
+    },
+    currentPath() {
+      return selected?.args[0] || selected?.file || '';
+    },
+    invalidate() {
+      selected = undefined;
     },
     forEdit() {
       return selected ?? refresh();

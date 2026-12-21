@@ -13,7 +13,7 @@ const settings = {
 };
 
 const agy = providerClient('agy', probe);
-export const check = agy.check;
+export const { check, currentPath, invalidate } = agy;
 
 // Older releases predate both the usage command and the shared server.
 // Check capabilities before sending any photo or starting a generation.

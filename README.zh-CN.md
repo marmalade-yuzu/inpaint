@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-只改照片里的一小块。涂出要改的地方，写下你的要求，再保存结果。蒙版外的画面会保留。
+只想改局部，就涂出要改的地方，蒙版外的画面会保留。留空则编辑整张照片。
 
 [下载 Windows x64 版 Inpaint.exe](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint.exe) · [Windows 压缩包](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Mac 或 Linux 源码包](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
 
@@ -34,6 +34,16 @@
 2. 下载并解压源码包。在包含 `server.mjs` 的文件夹里打开终端。
 3. 运行 `node server.mjs --open`。保持终端打开。按 **Ctrl+C** 可以停止服务。无需运行 npm install。
 
+## 手动选择程序
+
+Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑上打开本机页面，点击 **服务商** 旁边的设置图标。
+
+1. 点击 **浏览…**，选择可信的命令行辅助程序。OpenAI 选 `codex.exe`，Google 选 `agy.exe`。Mac 和 Linux 上对应的文件名是 `codex` 和 `agy`。注意避开启动桌面应用主窗口的程序。
+2. Inpaint 会在本机记住路径并立即测试连接。点击 **测试连接** 可以再次检查，不会生成图片。
+3. 如果程序换了位置，可以重新浏览或点击 **恢复自动检测**。两家服务商的设置分别保存。
+
+通过局域网或 Tailscale 也能测试连接。只有启动器打开的本机页面可以查看和修改程序路径。Linux 需要 Zenity 才能打开文件选择窗口。
+
 ## 切换语言
 
 在页面顶部选择 **简体中文** 或 **English**。首次打开时，中文浏览器默认显示中文，其他浏览器默认显示英文。当前标签页会记住你的选择。切换语言不会清空照片、蒙版、描述或图层。
@@ -51,6 +61,8 @@
 3. 在 **描述想要的修改** 里写下要求，例如“去掉草地上的包，补全草地”。点击 **生成**。
 4. 点击 **修改前** 和 **修改后** 对比效果。选 **放弃本次修改** 可以回到蒙版。选 **重新生成** 会替换当前预览，并再次消耗额度。
 5. 点击 **保存 PNG**，按原图尺寸下载图片。还想改别的地方，就点 **保留为图层，继续编辑**。
+
+**要编辑整张照片**，不用涂抹，直接写下要求，点击 **编辑整张照片**。清空蒙版、擦掉最后一笔或撤销全部笔画也会切换到整图模式。Inpaint 会把完整画面发给服务商，长边最多 2048 像素。保存的 PNG 仍是原图尺寸。可以把结果保留为图层，调整不透明度。
 
 **刷新页面、关闭标签页或打开另一张照片前，请先保存。** 这些操作会清空图层和历史记录。PNG 会把可见图层和当前预览合成一张图片。即使正在查看修改前的画面，保存的也是修改后的结果。PNG 不保留图层和相机信息。
 
@@ -111,7 +123,7 @@
 ## 常见问题
 
 - **连接不上** — 使用 Windows 压缩包时可以先双击 **Check providers.cmd**。使用 CLI 时，用上面的命令检查登录状态。刚装好工具时，请重启 Inpaint。选对服务商，再点 **重新连接**。
-- **生成按钮是灰色的** — 先涂出蒙版，再填写描述或选择参考图用途。检查服务商是否已连接。
+- **生成按钮是灰色的** — 先打开照片，再填写描述或选择参考图用途。检查服务商是否已连接。
 - **无法打开之前保存的 PNG** — 请使用同一张原图和未经修改的 PNG。可以试试上次使用的浏览器。
 - **颜色有差别** — 浏览器使用 8 位 sRGB 色彩空间，部分照片的显示效果可能不同。分享前请先检查导出的图片。
 
@@ -141,5 +153,5 @@
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

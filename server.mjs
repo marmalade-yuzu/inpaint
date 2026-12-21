@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
+import { paths } from './provider-paths.mjs';
 import { pngHeader } from './images.mjs';
 import { presets, isGuided } from './web/presets.js';
 import * as openai from './codex.mjs';
@@ -79,6 +80,8 @@ export async function start(backend = openai, config = {}, googleBackend = googl
     ['google', googleBackend],
   ]);
   const checking = new Map();
+  const preferences = config.providerPaths ?? paths;
+  let choosing = false;
   const token = randomBytes(32).toString('hex');
   let active = null,
     progress = '';
@@ -107,6 +110,39 @@ export async function start(backend = openai, config = {}, googleBackend = googl
         );
       }
       if (authorize(route, req, reply) !== true) return;
+      const settings = /^\/provider\/(openai|google)\/(settings|browse|reset)$/.exec(req.url);
+      if (settings) {
+        if (route !== 'local') return reply(403, 'Forbidden');
+        const [, name, action] = settings;
+        const provider = providers.get(name);
+        const key = name === 'openai' ? 'codex' : 'agy';
+        if (action === 'settings' && req.method === 'GET') {
+          return reply(
+            200,
+            JSON.stringify({
+              manual: preferences.saved(key),
+              detected: provider.currentPath?.() ?? '',
+              executable: key + (process.platform === 'win32' ? '.exe' : ''),
+            }),
+            'application/json',
+          );
+        }
+        if (req.method !== 'POST' || action === 'settings') return reply(405, 'Method not allowed');
+        if (active || choosing || checking.size)
+          return reply(409, 'Wait for the current operation to finish.');
+        choosing = true;
+        try {
+          if (action === 'browse') {
+            if (!(await preferences.browse(key))) return reply(204, '');
+          } else await preferences.reset(key);
+          provider.invalidate?.();
+          return reply(200, 'OK');
+        } finally {
+          choosing = false;
+        }
+      }
+      if (choosing && (req.url.startsWith('/ready') || req.url === '/edit'))
+        return reply(409, 'Wait for the current operation to finish.');
       if (req.method === 'GET' && (req.url === '/ready' || req.url.startsWith('/ready?'))) {
         const name = new URL(req.url, 'http://localhost').searchParams.get('provider') ?? 'openai';
         if (!providers.has(name)) return reply(400, 'Unknown provider.');
@@ -155,6 +191,8 @@ export async function start(backend = openai, config = {}, googleBackend = googl
         mask = decode(body.mask);
       if (!photo.subarray(16, 24).equals(mask.subarray(16, 24)))
         return reply(400, 'Crop size mismatch.');
+      // The local picker may have opened while this request was uploading.
+      if (choosing) return reply(409, 'Wait for the current operation to finish.');
       if (active) return reply(409, 'An edit is already in progress.');
       const controller = new AbortController();
       active = controller;

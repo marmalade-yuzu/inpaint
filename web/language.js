@@ -31,7 +31,8 @@ const zh = {
   'Photo workspace': '照片编辑区',
   'Paint on the photo to mark the edit area': '在照片上涂出要修改的区域',
   'Drop a photo here': '把照片拖到这里',
-  'Paint over the part you want to change.': '涂出你想修改的部分。',
+  'Paint to edit one area, or leave it blank to edit the whole photo.':
+    '涂抹可限定修改范围，留空可编辑整张照片。',
   'Choose photo': '选择照片',
   'JPEG, PNG or WebP': '支持 JPEG、PNG 和 WebP',
   Before: '修改前',
@@ -49,8 +50,8 @@ const zh = {
   Layers: '图层',
   'Undo layer change': '撤销图层操作',
   'Redo layer change': '重做图层操作',
-  'Choose Edit, paint a mask and keep the result as your first layer.':
-    '选择“编辑”，涂出要改的区域。生成后，保留结果作为第一个图层。',
+  'Choose Edit, generate a preview and keep it as your first layer.':
+    '选择“编辑”，生成预览后，把结果保留为第一个图层。',
   'Original photo': '原始照片',
   'Layer name': '图层名称',
   'Move layer up': '上移图层',
@@ -147,16 +148,44 @@ const zh = {
   'Reference {n}': '参考图 {n}',
   'Remove reference {n}': '移除参考图 {n}',
   Provider: '服务商',
+  'Provider settings': '服务商设置',
+  'Automatic detection': '自动检测',
+  'Custom path': '自定义路径',
+  'No program detected': '未检测到程序',
+  'Browse…': '浏览…',
+  'Reset to automatic': '恢复自动检测',
+  'Test connection': '测试连接',
+  Connected: '已连接',
+  'Choose a program on this computer…': '请在本机选择程序…',
+  'Choose a trusted {n} file. Inpaint remembers it on this computer and tests it right away.':
+    '请选择可信的 {n} 文件。Inpaint 会在本机记住路径并立即测试连接。',
+  'Change program paths on the computer running Inpaint.':
+    '请在运行 Inpaint 的电脑上修改程序路径。',
+  'Could not open the file picker on this computer.': '无法在本机打开文件选择窗口。',
+  'Select the matching provider executable.': '请选择对应服务商的可执行文件。',
+  'The selected program is unavailable. Browse again or reset to automatic.':
+    '所选程序不可用。请重新浏览或恢复自动检测。',
+  'Select the command-line helper, not the desktop window.':
+    '请选择命令行辅助程序，避免选到桌面应用。',
+  'Could not read the provider path. Reset to automatic.': '无法读取程序路径，请恢复自动检测。',
+  'Wait for the current operation to finish.': '请等待当前操作完成。',
+  'Edit whole photo': '编辑整张照片',
+  'Edit whole photo again': '重新编辑整张照片',
+  'Whole photo': '整张照片',
+  'No mask. The whole photo can change. Paint to limit the edit.':
+    '未涂抹时会编辑整张照片。涂抹可限定修改范围。',
+  'Paint an area or leave the mask empty to edit the whole photo.':
+    '涂抹可限定修改范围，留空可编辑整张照片。',
   'Generate edit': '生成',
   'Generate again': '重新生成',
   'Keep as layer & paint again': '保留为图层，继续编辑',
   'Saved PNG': '已保存的 PNG',
   'Scroll to zoom · Hold Space to pan': '滚轮缩放 · 按住空格键拖动画面',
   'Use [ and ] to resize the brush': '按 [ 和 ] 调整画笔大小',
-  'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.':
-    '生成时会通过 Antigravity 把裁剪区域、蒙版、描述和参考图发给 Google，使用你的 Google 额度。',
-  'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.':
-    '生成时会把裁剪区域、蒙版、描述和参考图发给 OpenAI，使用你的 ChatGPT 额度。',
+  'The crop or whole photo, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.':
+    '生成时会通过 Antigravity 把裁剪区域或整张照片、蒙版、描述和参考图发给 Google，使用你的 Google 额度。',
+  'The crop or whole photo, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.':
+    '生成时会把裁剪区域或整张照片、蒙版、描述和参考图发给 OpenAI，使用你的 ChatGPT 额度。',
   'Connect another device': '连接其他设备',
   'For encrypted access, open this link on a device signed into your Tailscale account.':
     '在登录了同一 Tailscale 账号的设备上打开此链接，即可加密访问。',

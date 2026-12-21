@@ -234,3 +234,24 @@ export function backgroundShift(original, patch, mask) {
     return near >= n * 0.55 ? j - 255 : 0;
   });
 }
+
+// A whole-photo layer has no mask boundary. Keep just its pixels and
+// support partial redraws when an overlapping layer changes.
+export function wholePhotoBlend(patch, width) {
+  return {
+    whole: true,
+    depth: 0,
+    paint: () => patch,
+    composite(out, feather, inset, match, opacity, strokes, { x, y, w, h }) {
+      for (let row = 0; row < h; row++) {
+        const start = 4 * ((y + row) * width + x),
+          dest = 4 * row * w;
+        if (opacity === 1) out.set(patch.subarray(start, start + 4 * w), dest);
+        else
+          for (let i = 0; i < 4 * w; i++)
+            out[dest + i] += opacity * (patch[start + i] - out[dest + i]);
+      }
+      return out;
+    },
+  };
+}

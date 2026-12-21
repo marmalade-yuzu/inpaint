@@ -140,7 +140,8 @@ try {
   assert.equal(await page.inputValue('#prompt'), 'Pending mask');
   assert(await page.isEnabled('#generate'));
   await click('#undo');
-  assert(await page.isDisabled('#generate'));
+  assert(await page.isEnabled('#generate'));
+  assert.equal(await page.textContent('#action'), 'Edit whole photo');
   await page.setViewportSize({ width: 390, height: 844 });
   await click('#layersMode');
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));

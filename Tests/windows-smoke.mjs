@@ -2,6 +2,7 @@
 // a private dummy profile and npm-style Codex fixture, never a real login.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { providerPaths } from '../provider-paths.mjs';
 import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
 import { mkdir, writeFile, copyFile, unlink, mkdtemp } from 'node:fs/promises';
@@ -117,6 +118,20 @@ try {
     assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), photo);
   }
   await edit('openai');
+  const custom = join(profile, 'Custom 工具', 'codex.exe');
+  await mkdir(join(profile, 'Custom 工具'));
+  await copyFile(helper, custom);
+  const prefs = providerPaths(join(env.LOCALAPPDATA, 'Inpaint'), async () => custom);
+  await prefs.browse('codex');
+  const status = await get('/ready?provider=openai');
+  assert.equal(status.status, 200, await status.text());
+  const settings = await (await get('/provider/openai/settings')).json();
+  assert.equal(settings.detected, custom);
+  await edit('openai');
+  const reset = await fetch(url.origin + '/provider/openai/reset', { headers, method: 'POST' });
+  assert.equal(reset.status, 200);
+  assert.equal(prefs.saved('codex'), '');
+  assert.equal((await (await get('/provider/openai/settings')).json()).detected, '');
   await unlink(join(bin, 'codex.js'));
   for (const provider of ['openai', 'google']) {
     const status = await get('/ready?provider=' + provider);

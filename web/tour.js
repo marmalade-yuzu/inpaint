@@ -28,8 +28,8 @@ function visibleSteps() {
       '#painting .tools, #size',
       'Paint the area to change',
       '涂出要修改的区域',
-      'Brush marks the area in red. Adjust the size with the slider. Use Eraser to remove extra marks.',
-      '用画笔涂出红色区域。拖动滑块调整画笔大小，涂多了就用橡皮擦。',
+      'Paint in red to limit the edit. Use Eraser to remove marks. Leave the mask empty to edit the whole photo.',
+      '只想改局部，就用画笔涂出红色区域。涂多了可以用橡皮擦。留空则编辑整张照片。',
     );
     add(
       '#addReference',
@@ -49,8 +49,8 @@ function visibleSteps() {
       '.providerRow, #generate',
       'Choose a service and generate',
       '选择服务商并生成',
-      'Choose the service you signed in to. Generate edit sends your crop, mask, prompt and references to it and uses your quota.',
-      '选择已登录的服务商。点击“生成”会发送裁剪区域、蒙版、描述和参考图，并消耗你的额度。',
+      'Choose your provider. Open settings beside it to test the connection. Generating sends the crop or whole photo, mask, prompt and references and uses your quota.',
+      '选择服务商，在旁边的设置里测试连接。生成时会发送裁剪区域或整张照片、蒙版、描述和参考图，并消耗你的额度。',
     );
     add(
       '#layersMode',

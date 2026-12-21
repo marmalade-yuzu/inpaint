@@ -24,7 +24,7 @@ export async function edit(request) {
 }
 
 const codex = providerClient('codex', probe);
-export const check = codex.check;
+export const { check, currentPath, invalidate } = codex;
 
 async function probe(helper) {
   const dir = await mkdtemp(join(tmpdir(), 'inpaint-check-'));

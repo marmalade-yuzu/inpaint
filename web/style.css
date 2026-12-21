@@ -581,6 +581,7 @@ aside:has(.reference) hr {
   margin: 18px 0;
 }
 .providerRow {
+  gap: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -588,6 +589,8 @@ aside:has(.reference) hr {
   font-size: 13px;
 }
 #provider {
+  min-width: 0;
+  margin-left: auto;
   font: inherit;
   font-weight: 500;
   color: inherit;
@@ -934,4 +937,61 @@ html:has(#tour[open]) {
     margin: 5px 0 8px;
     font-size: 14px;
   }
+}
+
+#settingsButton {
+  flex: none;
+  height: 34px;
+  width: 34px;
+  border: 1px solid var(--border);
+}
+#providerSettings {
+  width: min(460px, 94vw);
+  padding: clamp(16px, 4vw, 25px);
+}
+#providerSettings .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#providerName {
+  margin-top: 6px;
+  color: var(--muted);
+}
+#localProvider {
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+}
+#providerPath {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.55 ui-monospace,
+    monospace;
+  background: #f4f4f2;
+  padding: 11px;
+  border-radius: 8px;
+  margin: 9px 0 12px;
+}
+#providerAdvice,
+#remoteProvider {
+  font-size: 13px;
+  color: #5c6263;
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+#providerStatus {
+  color: #226656;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#providerStatus.failed {
+  color: #992e22;
+}
+#closeProvider {
+  width: auto;
+  margin: 0;
+}
+#tip.whole {
+  color: #8a3e28;
 }

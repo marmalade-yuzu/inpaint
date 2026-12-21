@@ -1,7 +1,7 @@
 import { presets, isGuided } from './presets.js';
 import { setupLanguage, t } from './language.js';
 import { startTour, refreshTour } from './tour.js';
-import { cropBounds, prepareBlend } from './pixels.js';
+import { cropBounds, prepareBlend, wholePhotoBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -136,8 +136,8 @@ function updateAccount() {
     note +
     t(
       google
-        ? 'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
-        : 'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
+        ? 'The crop or whole photo, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
+        : 'The crop or whole photo, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
     );
 }
 provider.onchange = () => {
@@ -145,6 +145,76 @@ provider.onchange = () => {
   connect();
 };
 $('account').onclick = connect;
+const providerDialog = $('providerSettings');
+const settingsUrl = (action) => '/provider/' + provider.value + '/' + action;
+let changingPath = false;
+function settingsBusy(busy) {
+  changingPath = busy;
+  for (const id of ['browseProvider', 'testProvider', 'resetProvider', 'closeProvider'])
+    $(id).disabled = busy;
+}
+function connectionStatus(text, failed = false) {
+  $('providerStatus').textContent = t(text);
+  $('providerStatus').classList.toggle('failed', failed);
+}
+async function showSettings(action) {
+  if (changingPath) return;
+  settingsBusy(true);
+  try {
+    if (action === 'browse' || action === 'reset') {
+      connectionStatus(action === 'browse' ? 'Choose a program on this computer…' : 'Loading…');
+      const result = await request(settingsUrl(action), { method: 'POST' });
+      action = result.status === 204 ? '' : 'test';
+    }
+    if (action === 'test') {
+      connectionStatus('Checking sign-in…');
+      await connect();
+    }
+    if (local) {
+      const { manual, detected, executable } = await (
+        await request(settingsUrl('settings'))
+      ).json();
+      $('providerMode').textContent = t(manual ? 'Custom path' : 'Automatic detection');
+      $('providerPath').textContent = manual || detected || t('No program detected');
+      $('providerAdvice').textContent = t(
+        'Choose a trusted {n} file. Inpaint remembers it on this computer and tests it right away.',
+        executable,
+      );
+      $('resetProvider').hidden = !manual;
+    }
+    connectionStatus(
+      ready
+        ? modelsOnly
+          ? 'Antigravity listed models but could not confirm sign-in.'
+          : 'Connected'
+        : errorText || 'Reconnect',
+      !ready,
+    );
+  } catch (e) {
+    if (local) $('resetProvider').hidden = false;
+    connectionStatus(e.message, true);
+  } finally {
+    settingsBusy(false);
+  }
+}
+$('settingsButton').onclick = () => {
+  $('providerName').textContent = provider.selectedOptions[0].textContent;
+  $('localProvider').hidden = !local;
+  $('remoteProvider').hidden = local;
+  $('providerPath').textContent = '';
+  $('providerMode').textContent = '';
+  connectionStatus('Loading…');
+  providerDialog.showModal();
+  showSettings();
+};
+providerDialog.oncancel = (event) => {
+  if (changingPath) event.preventDefault();
+};
+$('browseProvider').onclick = () => showSettings('browse');
+$('resetProvider').onclick = () => showSettings('reset');
+$('testProvider').onclick = () => showSettings('test');
+$('closeProvider').onclick = () => providerDialog.close();
+
 $('devices').onclick = async () => {
   try {
     const { code, tail, lan } = await (await request('/devices', { method: 'POST' })).json();
@@ -488,10 +558,14 @@ function controls() {
   $('save').disabled = busy || importing || !(result || originalPhoto);
   const recovered = !!result && latest.recovered;
   document.querySelector('aside').classList.toggle('recovering', recovered);
-  $('maskRow').hidden = layerMode && !current;
-  $('maskTitle').textContent = t(result || layerMode ? 'Blend edges' : 'Mask');
+  const whole = loaded && !hasMask;
+  const fullLayer = layerMode ? current?.whole : latest?.blend.whole;
+  $('maskRow').hidden = layerMode && (!current || !!fullLayer);
+  $('maskTitle').textContent = t(
+    fullLayer && result ? 'Whole photo' : result || layerMode ? 'Blend edges' : 'Mask',
+  );
   $('painting').hidden = !!result || layerMode;
-  $('blending').hidden = $('autoBlend').hidden = !(result || current);
+  $('blending').hidden = $('autoBlend').hidden = !!fullLayer || !(result || current);
   $('apply').hidden = !result;
   $('views').hidden = !(result || (layerMode && layers.length));
   $('before').textContent = t(layerMode ? 'Original' : 'Before');
@@ -506,12 +580,29 @@ function controls() {
     !ready ||
     busy ||
     importing ||
-    !hasMask ||
+    !loaded ||
+    !!stroke ||
     (!guided() && !$('prompt').value.trim());
-  $('action').textContent = t(result ? 'Generate again' : 'Generate edit');
+  $('action').textContent = t(
+    whole
+      ? result
+        ? 'Edit whole photo again'
+        : 'Edit whole photo'
+      : result
+        ? 'Generate again'
+        : 'Generate edit',
+  );
+  $('tip').classList.toggle('whole', whole);
+  $('scopeHint').textContent = t(
+    !loaded
+      ? 'Paint an area or leave the mask empty to edit the whole photo.'
+      : whole
+        ? 'No mask. The whole photo can change. Paint to limit the edit.'
+        : 'Only the painted area will change.',
+  );
   $('undo').disabled = locked || !edits.length;
   $('redo').disabled = locked || !future.length;
-  $('clear').disabled = busy || (!result && !hasMask);
+  $('clear').disabled = busy || (!result && !edits.length);
   $('clear').textContent = t(result ? 'Discard' : 'Clear');
   $('apply').disabled = $('match').disabled = busy;
   if (!result) latest = null;
@@ -520,6 +611,7 @@ function controls() {
   $('after').classList.toggle('selected', !showBefore);
   for (const id of ['size', 'brush', 'eraser']) $(id).disabled = locked;
   provider.disabled = busy;
+  $('settingsButton').disabled = busy || importing || $('account').disabled;
   $('prompt').disabled = busy;
   edgeControls();
   screen.style.cursor = space || (locked && !(edgeTool && canRefine())) ? 'grab' : 'crosshair';
@@ -618,10 +710,36 @@ function paint(s, i) {
     maskCtx.fill();
   }
 }
+// An eraser can remove the last selected pixel without removing the brush
+// stroke from history. Scan only the area the brush could have reached.
+function selectedPixels() {
+  let left = mask.width,
+    top = mask.height,
+    right = 0,
+    bottom = 0;
+  for (const { points, size, erase } of edits) {
+    if (erase) continue;
+    for (const [x, y] of points) {
+      left = Math.min(left, Math.floor(x - size / 2));
+      top = Math.min(top, Math.floor(y - size / 2));
+      right = Math.max(right, Math.ceil(x + size / 2));
+      bottom = Math.max(bottom, Math.ceil(y + size / 2));
+    }
+  }
+  left = Math.max(left, 0);
+  const width = Math.min(right, mask.width) - left;
+  if (width <= 0) return false;
+  bottom = Math.min(bottom, mask.height);
+  for (let y = Math.max(top, 0); y < bottom; y += 128) {
+    const { data } = maskCtx.getImageData(left, y, width, Math.min(128, bottom - y));
+    for (let i = 3; i < data.length; i += 4) if (data[i] >= 128) return true;
+  }
+  return false;
+}
 function replay() {
   maskCtx.clearRect(0, 0, mask.width, mask.height);
   for (const s of edits) for (let i = 0; i < s.points.length; i++) paint(s, i);
-  hasMask = edits.some((s) => !s.erase);
+  hasMask = selectedPixels();
   render();
   controls();
 }
@@ -647,6 +765,7 @@ screen.onpointerdown = (e) => {
     pan = { x: e.clientX - cx, y: e.clientY - cy, id: e.pointerId };
     return;
   }
+  $('generate').disabled = true;
   stroke = { size: Number($('size').value), erase, points: [], id: e.pointerId };
   addPoint(e);
   render();
@@ -665,9 +784,9 @@ screen.onlostpointercapture = (e) => {
   if (edgeStroke?.id === e.pointerId) finishEdge();
   if (stroke?.id === e.pointerId) {
     edits.push(stroke);
+    if (!hasMask || stroke.erase) hasMask = selectedPixels();
     stroke = null;
     future = [];
-    hasMask = edits.some((s) => !s.erase);
   }
   if (pan?.id === e.pointerId) pan = null;
   render();
@@ -817,6 +936,7 @@ function keepLayer() {
     source,
     box,
     recommended,
+    whole: !!blend.whole,
     depth: blend.depth,
     composite: blend.composite,
     strokes: latest.strokes,
@@ -1016,13 +1136,14 @@ window.ondrop = (e) => {
   else openPhoto(e.dataTransfer.files[0]);
 };
 
-function crop(c, { x, y, w, h }) {
+function crop(c, { x, y, w, h }, whole = false) {
   const k = Math.min(1, 2048 / Math.max(w, h));
-  const out = canvas(Math.round(w * k), Math.round(h * k));
+  const out = canvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   const g = out.getContext('2d');
   if (c === mask) {
-    g.fillStyle = 'black';
+    g.fillStyle = whole ? 'white' : 'black';
     g.fillRect(0, 0, out.width, out.height);
+    if (whole) return out.toDataURL('image/png').split(',')[1];
   }
   g.drawImage(c, x, y, w, h, 0, 0, out.width, out.height);
   if (c === mask) {
@@ -1080,9 +1201,10 @@ function setBlendLimits(depth) {
 }
 function preview(out, box, selection, recovered = false) {
   const { x, y, w, h } = box;
-  const original = base.getContext('2d').getImageData(x, y, w, h).data;
   const patch = out.getContext('2d').getImageData(x, y, w, h).data;
-  const blend = prepareBlend(original, patch, selection, w);
+  const blend = selection
+    ? prepareBlend(base.getContext('2d').getImageData(x, y, w, h).data, patch, selection, w)
+    : wholePhotoBlend(patch, w);
   const portrait = recovered || references.some((r) => r.role === 'face');
   const recommended = Math.min(
     portrait ? 96 : 12,
@@ -1114,7 +1236,7 @@ function previewHint() {
   );
 }
 
-async function merge(blob, box, signal) {
+async function merge(blob, box, signal, whole) {
   const patch = await createImageBitmap(blob);
   try {
     if (signal.aborted) return;
@@ -1123,7 +1245,7 @@ async function merge(blob, box, signal) {
     const g = out.getContext('2d', { willReadFrequently: true });
     g.drawImage(base, 0, 0);
     g.drawImage(patch, x, y, w, h);
-    preview(out, box, maskCtx.getImageData(x, y, w, h).data);
+    preview(out, box, whole ? null : maskCtx.getImageData(x, y, w, h).data);
   } finally {
     patch.close();
   }
@@ -1199,11 +1321,10 @@ $('previous').onchange = async (e) => {
   }
 };
 $('generate').onclick = async () => {
-  const box = cropBounds(
-    maskCtx.getImageData(0, 0, mask.width, mask.height).data,
-    mask.width,
-    mask.height,
-  );
+  const whole = !hasMask;
+  const box = whole
+    ? { x: 0, y: 0, w: mask.width, h: mask.height }
+    : cropBounds(maskCtx.getImageData(0, 0, mask.width, mask.height).data, mask.width, mask.height);
   if (!box) {
     message('Paint over the part you want to change first.');
     return;
@@ -1228,13 +1349,13 @@ $('generate').onclick = async () => {
       body: JSON.stringify({
         provider: provider.value,
         photo: crop(base, box),
-        mask: crop(mask, box),
+        mask: crop(mask, box, whole),
         references: references.map(referenceInput),
         prompt: $('prompt').value,
       }),
     });
     const blob = await res.blob();
-    await merge(blob, box, signal);
+    await merge(blob, box, signal, whole);
   } catch (e) {
     if (!signal.aborted) message(e.message);
   } finally {

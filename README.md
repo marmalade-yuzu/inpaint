@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Change part of a photo. Paint over the area you want to edit, describe the change and save the result. Inpaint keeps the rest of the photo in place.
+Paint an area to edit just that part of a photo. Leave the mask empty to edit the whole photo.
 
 [Download Inpaint.exe for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint.exe) · [Windows ZIP](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Mac or Linux source](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
 
@@ -34,6 +34,16 @@ You only need one service. Use your own account. No API key is needed. Your acco
 2. Download and extract the source ZIP. Open a terminal in the folder that contains `server.mjs`.
 3. Run `node server.mjs --open`. Keep the terminal open. Press **Ctrl+C** to stop. No npm install is needed.
 
+## Choose a program manually
+
+Inpaint looks for your provider automatically. If it cannot find it, open Inpaint on the computer running the app and click the settings icon next to **Provider**.
+
+1. Click **Browse…**. Choose a trusted command-line helper. For OpenAI, choose `codex.exe`. For Google, choose `agy.exe`. On Mac or Linux the names are `codex` and `agy`. Avoid the desktop app’s main window launcher.
+2. Inpaint saves the path on this computer and tests the connection immediately. **Test connection** checks again without generating a photo.
+3. If the program moves, browse again or click **Reset to automatic**. Each provider has its own setting.
+
+On LAN or Tailscale you can test the connection. Only the local launcher page can show or change program paths. Linux uses Zenity for the file picker.
+
 ## Change the language
 
 Use the menu at the top to choose **English** or **简体中文**. Inpaint starts in your browser’s language if supported. It remembers your choice in this tab. Switching keeps your photo, mask, prompt and layers.
@@ -51,6 +61,8 @@ Click **Quick tour** at the top to replay it. On a small screen, tap the play ic
 3. Under **Describe the edit**, try “Remove the bag and fill in the grass.” Select **Generate edit**.
 4. Compare **Before** and **After**. **Discard** takes you back to the mask. **Generate again** replaces the preview and uses your account again.
 5. Select **Save PNG** to download a copy at the original size. To change another area, choose **Keep as layer & paint again**.
+
+**To edit the whole photo**, skip the brush and describe your change, then choose **Edit whole photo**. Clearing the mask, erasing the last mark or undoing all marks also switches to this mode. Inpaint sends the entire frame to the provider, up to 2048 pixels on the long side. The saved PNG keeps the original dimensions. You can keep the result as a layer and adjust its opacity.
 
 **Save before you refresh, close the tab or open another photo.** These actions clear the layers and history. The PNG is one flat image. It includes the visible layers and the current preview, even while you look at Before. It does not store layers or camera details.
 
@@ -111,7 +123,7 @@ When you generate, the selected tool sends the crop, mask, description and refer
 ## If something goes wrong
 
 - **Can’t connect** — In the Windows ZIP, try **Check providers.cmd**. For a CLI, check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
-- **Generate edit is grey** — Paint a mask. Enter a description or choose a reference role. Check that the provider is connected.
+- **Generate edit is grey** — Open a photo. Enter a description or choose a reference role. Check that the provider is connected.
 - **The saved PNG won’t load** — Use the same original and the unmodified PNG. Try the same browser.
 - **Colors look different** — The browser works in 8-bit sRGB. It may display some photos differently. Check the exported file before sharing it.
 
@@ -141,5 +153,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.
