@@ -86,7 +86,8 @@ async function request(path, options = {}) {
 }
 const provider = $('provider');
 if (sessionStorage.getItem('inpaint-provider') === 'google') provider.value = 'google';
-let connection = 0;
+let connection = 0,
+  desktopHelper = false;
 async function connect() {
   const current = ++connection;
   ready = false;
@@ -94,8 +95,9 @@ async function connect() {
   updateAccount();
   controls();
   try {
-    await request('/ready?provider=' + provider.value);
+    const response = await request('/ready?provider=' + provider.value);
     if (current !== connection) return;
+    desktopHelper = response.headers.get('X-Inpaint-Helper') === 'desktop';
     ready = true;
     message();
   } catch (e) {
@@ -110,14 +112,15 @@ function updateAccount() {
   const account = $('account');
   const google = provider.value === 'google';
   account.className = account.disabled ? 'plain' : ready ? 'good' : 'bad';
+  const connected = desktopHelper
+    ? google
+      ? 'Google · Desktop'
+      : 'ChatGPT · Desktop'
+    : google
+      ? 'Google connected'
+      : 'ChatGPT connected';
   account.lastElementChild.textContent = t(
-    account.disabled
-      ? 'Checking sign-in…'
-      : ready
-        ? google
-          ? 'Google connected'
-          : 'ChatGPT connected'
-        : 'Reconnect',
+    account.disabled ? 'Checking sign-in…' : ready ? connected : 'Reconnect',
   );
   account.title = t(
     google ? 'Check Google sign-in through Antigravity' : 'Check ChatGPT sign-in through Codex',

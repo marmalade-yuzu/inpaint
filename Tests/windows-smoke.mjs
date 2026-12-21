@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, unlink } from 'node:fs/promises';
 
 const cwd = resolve('.build/portable check/Inpaint');
 const profile = resolve('.build/Windows User');
@@ -42,6 +42,26 @@ const env = {
 };
 for (const key of Object.keys(env)) if (key.toLowerCase() === 'path') delete env[key];
 env.PATH = join(process.env.SystemRoot, 'System32');
+// Use real .exe files off PATH so this test exercises Windows child processes.
+const codexBin = join(env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin', '8e8bf206e63ac436');
+const agyBin = join(profile, '.gemini', 'bin');
+await mkdir(codexBin, { recursive: true });
+await mkdir(agyBin, { recursive: true });
+const helper = join(codexBin, 'codex.exe');
+const compiler = join(
+  process.env.SystemRoot,
+  'Microsoft.NET',
+  'Framework64',
+  'v4.0.30319',
+  'csc.exe',
+);
+const build = spawnSync(
+  compiler,
+  ['/nologo', '/r:System.Web.Extensions.dll', '/out:' + helper, 'Tests/windows-helpers.cs'],
+  { stdio: 'inherit' },
+);
+assert.equal(build.status, 0, build.error?.message);
+await copyFile(helper, join(agyBin, 'agy.exe'));
 const child = spawn(process.env.ComSpec, ['/d', '/c', 'call "Start Inpaint.cmd"'], {
   cwd,
   env,
@@ -77,20 +97,39 @@ try {
   }
   const ready = await get('/ready?provider=openai');
   assert.equal(ready.status, 200, await ready.text());
-  console.log('Mock Codex sign-in passed.');
+  assert.equal(ready.headers.get('X-Inpaint-Helper'), null);
+  console.log('Standalone Codex still takes priority.');
   const photo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-  const res = await fetch(url.origin + '/edit', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ photo, mask: photo, prompt: 'smoke test' }),
-    signal: AbortSignal.timeout(15000),
+  async function edit(provider) {
+    const res = await fetch(url.origin + '/edit', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ provider, photo, mask: photo, prompt: 'smoke test' }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw Error('Edit failed: ' + (await res.text()));
+    assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), photo);
+  }
+  await edit('openai');
+  await unlink(join(bin, 'codex.js'));
+  for (const provider of ['openai', 'google']) {
+    const status = await get('/ready?provider=' + provider);
+    assert.equal(status.status, 200, await status.text());
+    assert.equal(status.headers.get('X-Inpaint-Helper'), 'desktop');
+    await edit(provider);
+    console.log(provider + ' desktop helper sign-in and PNG round trip passed.');
+  }
+  const diagnostic = spawnSync(process.env.ComSpec, ['/d', '/c', 'call "Check providers.cmd"'], {
+    cwd,
+    env,
+    windowsVerbatimArguments: true,
+    input: '\n',
+    timeout: 20000,
+    encoding: 'utf8',
   });
-  if (!res.ok) throw Error('Edit failed: ' + (await res.text()));
-  assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), photo);
-  console.log(
-    'Windows launcher, bundled Node, local editor, mock Codex and PNG round trip passed.',
-  );
+  assert.match(diagnostic.stdout, /Codex · Desktop · Connected/);
+  assert.match(diagnostic.stdout, /Antigravity · Desktop · Connected/);
 } finally {
   if (child.exitCode === null && !child.signalCode)
     spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'inherit' });

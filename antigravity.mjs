@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFile, realpath, lstat } from 'node:fs/promises';
-import { client } from './clients.mjs';
+import { providerClient } from './clients.mjs';
 import { directions, withImages, pngHeader } from './images.mjs';
 
 const run = promisify(execFile);
@@ -12,9 +12,33 @@ const settings = {
   allowNonWorkspaceAccess: false,
 };
 
-export async function check() {
-  const { file, args, env } = client('agy');
+const agy = providerClient('agy', probe);
+export const check = agy.check;
+
+async function probe({ file, args, env, desktop }) {
   try {
+    if (desktop) {
+      const { stdout, stderr } = await run(file, ['--help'], {
+        cwd: tmpdir(),
+        env,
+        windowsHide: true,
+        timeout: 5000,
+      });
+      const flags = new Set((stdout + '\n' + stderr).split(/\s+/));
+      if (
+        ![
+          '-p',
+          '--mode',
+          '--no-server',
+          '--sandbox',
+          '--output-format',
+          '--settings',
+          '--disable-slash-commands',
+          '--print-timeout',
+        ].every((flag) => flags.has(flag))
+      )
+        throw Error('Incompatible desktop helper');
+    }
     const { stdout } = await run(file, [...args, 'usage', '--json'], {
       cwd: tmpdir(),
       env,
@@ -25,6 +49,10 @@ export async function check() {
     if (reply.status !== 'SUCCESS' || reply.command?.name !== 'usage') throw Error('No account');
     return true;
   } catch (e) {
+    if (desktop)
+      throw Error(
+        'Could not verify the Antigravity desktop helper. Update Antigravity and sign in, or install Antigravity CLI.',
+      );
     if (e.code === 'ENOENT')
       throw Error('Install the Antigravity CLI on this computer to use Google.');
     throw Error(
@@ -43,8 +71,8 @@ export function googlePrompt(paths, references, prompt) {
 
 export async function edit(request) {
   const { references = [], prompt, signal, onProgress = () => {} } = request;
+  const { file, args: prefix, env } = await agy.forEdit();
   return withImages(request, async (dir, paths) => {
-    const { file, args: prefix, env } = client('agy');
     const args = [
       ...prefix,
       '--no-server',

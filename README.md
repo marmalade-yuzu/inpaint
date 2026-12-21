@@ -9,17 +9,21 @@ Change part of a photo. Paint over the area you want to edit, describe the chang
 ## Set up on Windows
 
 1. Download the Windows ZIP above. Right-click it and choose **Extract All**. This ZIP includes Node.js. You don’t need Git.
-2. Install one of the tools below on this PC. Open PowerShell and run its login command. Signing in to a website alone may leave the tool signed out.
+2. Open **Codex Desktop** or **Google Antigravity** on this PC and sign in. If you already use a CLI, you can keep using it.
 3. In the extracted folder, double-click **Start Inpaint.cmd**. Keep the window open. If your browser stays closed, copy the full link from that window into your browser. Keep this link private.
-4. Pick the same service under **Provider**. If you installed only Google’s tool, switch from OpenAI to Google.
+4. Under **Provider**, choose OpenAI for Codex or Google for Antigravity. A green dot with **Desktop** means Inpaint connected through the desktop app’s helper. A working standalone CLI takes priority.
 5. Save your work before you stop. Press **Ctrl+C** in the terminal to stop the server.
 
-## Choose one AI service
+To check both services without editing, double-click **Check providers.cmd**. It shows the connection type for each service. It uses no image credits.
+
+Desktop support is experimental. Inpaint looks for tools installed by the Windows apps and checks your sign-in. It does not click buttons in the apps. Some versions do not include a compatible tool. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
+
+## Set up a CLI on Mac, Linux or Windows
 
 - **ChatGPT** — Install [Codex CLI](https://developers.openai.com/codex/cli/). Run `codex login` and choose ChatGPT. Check your login with `codex login status`.
 - **Google** — Install [Antigravity CLI](https://antigravity.google/docs/getting-started/). Run `agy login`. Check your account with `agy usage --json`. Google chooses the image model.
 
-Use your own account. No API key is needed. Your account must support image generation. This independent app relies on the installed tools, which can change over time.
+You only need one service. Use your own account. No API key is needed. Your account must support image generation. This independent app relies on the installed tools, which can change over time.
 
 ## Set up on Mac or Linux
 
@@ -103,7 +107,7 @@ When you generate, the selected tool sends the crop, mask, description and refer
 
 ## If something goes wrong
 
-- **Can’t connect** — Check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
+- **Can’t connect** — On Windows, try **Check providers.cmd**. For a CLI, check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
 - **Generate edit is grey** — Paint a mask. Enter a description or choose a reference role. Check that the provider is connected.
 - **The saved PNG won’t load** — Use the same original and the unmodified PNG. Try the same browser.
 - **Colors look different** — The browser works in 8-bit sRGB. It may display some photos differently. Check the exported file before sharing it.
@@ -135,4 +139,4 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
 - For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
-- Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses a mock account. It does not test live image generation.
+- Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

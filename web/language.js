@@ -12,6 +12,14 @@ const zh = {
   'Check ChatGPT sign-in through Codex': '检查 Codex 的 ChatGPT 登录状态',
   'Check Google sign-in through Antigravity': '检查 Antigravity 的 Google 登录状态',
   'Checking sign-in…': '正在检查登录状态…',
+  'Google · Desktop': 'Google · 桌面版',
+  'ChatGPT · Desktop': 'ChatGPT · 桌面版',
+  'Open Codex Desktop and sign in with ChatGPT, then reconnect. If it still fails, install Codex CLI.':
+    '请打开 Codex 桌面版，用 ChatGPT 登录后重新连接。如果仍无法连接，请安装 Codex CLI。',
+  'Open Antigravity and sign in, then reconnect. If it still fails, install Antigravity CLI.':
+    '请打开 Antigravity 桌面版，登录后重新连接。如果仍无法连接，请安装 Antigravity CLI。',
+  'Could not verify the Antigravity desktop helper. Update Antigravity and sign in, or install Antigravity CLI.':
+    '无法验证 Antigravity 桌面版的辅助程序。请更新并登录 Antigravity，或安装 Antigravity CLI。',
   'Google connected': '已连接 Google',
   'ChatGPT connected': '已连接 ChatGPT',
   Reconnect: '重新连接',

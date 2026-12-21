@@ -118,7 +118,7 @@ export async function start(backend = openai, config = {}, googleBackend = googl
               .check()
               .finally(() => checking.delete(name)),
           );
-        await checking.get(name);
+        if ((await checking.get(name)) === 'desktop') res.setHeader('X-Inpaint-Helper', 'desktop');
         return reply(200, 'Connected');
       }
       if (req.method === 'GET' && req.url === '/status') return reply(200, progress);

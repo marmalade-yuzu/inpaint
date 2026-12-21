@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, win32 } from 'node:path';
 
@@ -58,16 +59,122 @@ export function windowsCommand(name, path, exists = existsSync) {
   return [];
 }
 
-export function client(name) {
+// Desktop apps can install a private command-line helper outside PATH.
+// Only look in the vendor's known runtime directories, never the GUI launcher.
+export function windowsDesktopCommands(name, env, fs = { readdirSync, statSync }) {
+  const paths = [];
+  function candidate(file) {
+    try {
+      const info = fs.statSync(file);
+      if (info.isFile()) paths.push({ file, time: info.mtimeMs });
+    } catch {
+      // Absent, inaccessible or being replaced during a desktop app update.
+    }
+  }
+  if (name === 'codex' && env.LOCALAPPDATA && win32.isAbsolute(env.LOCALAPPDATA)) {
+    const root = win32.join(env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin');
+    candidate(win32.join(root, 'codex.exe'));
+    try {
+      for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+        if (entry.isDirectory() && !entry.isSymbolicLink())
+          candidate(win32.join(root, entry.name, 'codex.exe'));
+      }
+    } catch {
+      // The app may not have staged a runtime yet.
+    }
+  }
+  if (name === 'agy' && env.USERPROFILE && win32.isAbsolute(env.USERPROFILE)) {
+    candidate(win32.join(env.USERPROFILE, '.gemini', 'bin', 'agy.exe'));
+  }
+  return paths
+    .sort((a, b) => b.time - a.time)
+    .slice(0, 2)
+    .map(({ file }) => file);
+}
+
+// The Microsoft Store package can also run directly from its resources.
+// Ask Windows for the current install location only when other probes fail.
+async function storeCodex(env) {
+  if (!env.SystemRoot || !win32.isAbsolute(env.SystemRoot)) return;
+  const ps = win32.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  try {
+    const { stdout } = await promisify(execFile)(
+      ps,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1).InstallLocation',
+      ],
+      { env, cwd: tmpdir(), windowsHide: true, timeout: 8000 },
+    );
+    const root = stdout.trim();
+    if (!win32.isAbsolute(root)) return;
+    const file = win32.join(root, 'app', 'resources', 'codex.exe');
+    if (existsSync(file)) return file;
+  } catch {
+    // PowerShell or the Store package may be unavailable on this PC.
+  }
+}
+
+async function* installedClients(name) {
   const env = clientEnv();
-  const [file, ...args] = windows ? windowsCommand(name, env.PATH) : [name];
-  if (!file)
+  if (!windows) {
+    yield { file: name, args: [], env, desktop: false };
+    return;
+  }
+  const [file, ...args] = windowsCommand(name, env.PATH);
+  const helpers = windowsDesktopCommands(name, env);
+  if (file && !helpers.some((path) => path.toLowerCase() === file.toLowerCase()))
+    yield { file, args, env, desktop: false };
+  for (const helper of helpers) yield { file: helper, args: [], env, desktop: true };
+  if (name === 'codex') {
+    const packaged = await storeCodex(env);
+    if (packaged && packaged.toLowerCase() !== file?.toLowerCase())
+      yield { file: packaged, args: [], env, desktop: true };
+  }
+}
+
+// Probe sign-in only, before any photo is supplied. An edit always uses one
+// checked helper. Never retry a generation with a second executable.
+export function providerClient(name, probe, discover = installedClients) {
+  let selected, checking;
+  async function find() {
+    let firstError;
+    for await (const candidate of discover(name)) {
+      try {
+        await probe(candidate);
+        return candidate;
+      } catch (error) {
+        firstError ??= error;
+      }
+    }
+    if (firstError) throw firstError;
     throw new Error(
       name === 'codex'
-        ? 'Install Codex CLI and run codex login with ChatGPT, then restart Inpaint.'
-        : 'Install Antigravity CLI and run agy login, then restart Inpaint.',
+        ? 'Open Codex Desktop and sign in with ChatGPT, then reconnect. If it still fails, install Codex CLI.'
+        : 'Open Antigravity and sign in, then reconnect. If it still fails, install Antigravity CLI.',
     );
-  return { file, args, env };
+  }
+  function refresh() {
+    if (!checking) {
+      selected = undefined;
+      checking = find()
+        .then((helper) => (selected = helper))
+        .finally(() => {
+          checking = undefined;
+        });
+    }
+    return checking;
+  }
+  return {
+    async check() {
+      return (await refresh()).desktop ? 'desktop' : true;
+    },
+    forEdit() {
+      return selected ?? refresh();
+    },
+  };
 }
 
 export function stopCodex(proc) {

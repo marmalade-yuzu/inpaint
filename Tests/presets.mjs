@@ -6,7 +6,7 @@ import { presets } from '../web/presets.js';
 
 const requests = [];
 const backend = {
-  check: async () => true,
+  check: async () => 'desktop',
   edit: async ({ photo, references, prompt }) => {
     requests.push({ references, prompt });
     return photo;
@@ -22,6 +22,7 @@ try {
   await page.goto(app.url);
   await page.click('#tourSkip');
   await page.waitForSelector('#account.good');
+  assert.equal(await page.textContent('#account span'), 'ChatGPT · 桌面版');
   const photo = new pngjs.PNG({ width: 512, height: 512 });
   photo.data.fill(255);
   const file = { name: 'photo.png', mimeType: 'image/png', buffer: pngjs.PNG.sync.write(photo) };
@@ -74,6 +75,7 @@ try {
   assert.equal(await page.locator('.custom').count(), 1);
   await page.locator('#references').screenshot({ path: '.build/presets-zh.png' });
   await lang('en');
+  assert.equal(await page.textContent('#account span'), 'ChatGPT · Desktop');
   await edit(1);
   assert.equal(await preset(), change);
   await page.click('#presetReset');

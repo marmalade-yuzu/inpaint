@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clientEnv, windowsCommand } from '../clients.mjs';
+import { clientEnv, windowsCommand, windowsDesktopCommands, providerClient } from '../clients.mjs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
@@ -48,3 +48,64 @@ test(
     assert.equal((await exit)[0], 0);
   },
 );
+
+test('desktop discovery checks user-local helpers and prefers the latest Codex runtime', () => {
+  const home = 'C:\\Users\\Test User';
+  const env = { USERPROFILE: home, LOCALAPPDATA: home + '\\AppData\\Local' };
+  const root = env.LOCALAPPDATA + '\\OpenAI\\Codex\\bin';
+  const old = root + '\\older\\codex.exe';
+  const current = root + '\\newer\\codex.exe';
+  const agy = home + '\\.gemini\\bin\\agy.exe';
+  const fs = {
+    readdirSync(path) {
+      assert.equal(path, root);
+      return ['older', 'newer', 'missing', 'link'].map((name) => ({
+        name,
+        isSymbolicLink: () => name === 'link',
+        isDirectory: () => true,
+      }));
+    },
+    statSync(path) {
+      if (path.includes('missing')) throw Error('access denied');
+      return {
+        isFile: () => [old, current, agy].includes(path) || path.includes('link'),
+        mtimeMs: path === old ? 1 : 2,
+      };
+    },
+  };
+  assert.deepEqual(windowsDesktopCommands('codex', env, fs), [current, old]);
+  assert.deepEqual(windowsDesktopCommands('agy', env, fs), [agy]);
+  assert.deepEqual(windowsDesktopCommands('codex', { LOCALAPPDATA: '.' }, fs), []);
+});
+
+test('only sign-in probes fall back and reconnect discovers a new helper', async () => {
+  const attempts = [];
+  let working = 'desktop';
+  const candidates = [{ file: 'standalone' }, { file: 'desktop', desktop: true }];
+  const client = providerClient(
+    'codex',
+    async ({ file }) => {
+      attempts.push(file);
+      if (file !== working) throw Error('not ready');
+    },
+    () => candidates,
+  );
+  assert.equal(await client.check(), 'desktop');
+  assert.equal((await client.forEdit()).file, 'desktop');
+  assert.deepEqual(attempts, ['standalone', 'desktop']);
+  working = 'standalone';
+  assert.equal(await client.check(), true);
+  assert.equal((await client.forEdit()).file, 'standalone');
+  assert.deepEqual(attempts, ['standalone', 'desktop', 'standalone']);
+  working = null;
+  await assert.rejects(client.check(), /not ready/);
+  await assert.rejects(client.forEdit(), /not ready/);
+  await assert.rejects(
+    providerClient(
+      'agy',
+      async () => {},
+      () => [],
+    ).check(),
+    /Open Antigravity/,
+  );
+});
