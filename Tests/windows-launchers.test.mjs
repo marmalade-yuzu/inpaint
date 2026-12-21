@@ -1,0 +1,72 @@
+// Exercise the real batch files with inert entry points. Never open a browser
+// or run an account check against the user's profile.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, copyFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+
+test(
+  'both Windows launchers can use a Git checkout without Node on PATH',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'Inpaint test '));
+    t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+    const scripts = join(root, 'scripts');
+    await mkdir(scripts);
+    await copyFile('scripts/run-node.cmd', join(scripts, 'run-node.cmd'));
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) {
+      if (['path', 'programfiles', 'localappdata', 'userprofile'].includes(key.toLowerCase()))
+        delete env[key];
+    }
+    const system = join(process.env.SystemRoot, 'System32');
+    const programs = join(root, 'Program Files');
+    Object.assign(env, {
+      PATH: system,
+      ProgramFiles: programs,
+      LOCALAPPDATA: root,
+      USERPROFILE: root,
+    });
+    const installed = join(programs, 'nodejs', 'node.exe');
+    await mkdir(dirname(installed), { recursive: true });
+    const wrappers = [
+      ['Start Inpaint.cmd', 'server.mjs', '--open'],
+      ['Check providers.cmd', 'scripts/check-providers.mjs', ''],
+    ];
+    for (const [cmd, script] of wrappers) {
+      await copyFile(cmd, join(root, cmd));
+      await writeFile(
+        join(root, script),
+        "console.log(process.execPath + '|' + process.argv.slice(2).join(' '))",
+      );
+    }
+    function verify(expected) {
+      for (const [cmd, , args] of wrappers) {
+        const result = spawnSync(process.env.ComSpec, ['/d', '/c', 'call "' + cmd + '"'], {
+          cwd: root,
+          env,
+          windowsVerbatimArguments: true,
+          input: '\n',
+          encoding: 'utf8',
+          timeout: 10000,
+        });
+        assert.equal(result.status, expected ? 0 : 1, result.stderr + result.stdout);
+        assert(
+          result.stdout.includes(expected ? expected + '|' + args : 'Inpaint-Windows-x64.zip'),
+          result.stdout,
+        );
+      }
+    }
+    verify(null);
+    await copyFile(process.execPath, installed);
+    verify(installed);
+    env.PATH = dirname(process.execPath) + ';' + system;
+    verify(process.execPath);
+    const portable = join(root, 'runtime', 'node.exe');
+    await mkdir(dirname(portable));
+    await copyFile(process.execPath, portable);
+    verify(portable);
+  },
+);

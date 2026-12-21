@@ -16,6 +16,8 @@
 
 双击 **Check providers.cmd** 可以查看两个服务的连接方式和登录状态。检查不会生成图片，也不会消耗图片生成额度。
 
+**在 Windows 上用 Git 更新？** 源码版需要安装 [Node.js 24](https://nodejs.org/en/download)。运行 `git pull` 后，双击 **Start Inpaint.cmd**。如果当前窗口的 PATH 中没有 Node，两个启动脚本还会检查常见的安装目录。如果只有 PowerShell 能运行 `node -v`，可以在 Inpaint 文件夹中打开 PowerShell，运行 `node .\server.mjs --open` 启动，或运行 `node .\scripts\check-providers.mjs` 检查连接。
+
 Windows 桌面版支持还在试用阶段。Inpaint 会查找桌面应用安装的辅助程序并检查登录状态，不会操作应用窗口。部分版本可能没有可用的辅助程序。如果看到 **重新连接**，请先更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
 
 ## 在 Mac、Linux 或 Windows 上设置 CLI

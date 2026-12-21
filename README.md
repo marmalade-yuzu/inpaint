@@ -16,6 +16,8 @@ Change part of a photo. Paint over the area you want to edit, describe the chang
 
 To check both services without editing, double-click **Check providers.cmd**. It shows the connection type for each service. It uses no image credits.
 
+**Using Git on Windows?** The source checkout needs [Node.js 24](https://nodejs.org/en/download). After `git pull`, double-click **Start Inpaint.cmd**. Both launchers also check common installation folders if Node is missing from the window’s PATH. If `node -v` works only in PowerShell, open PowerShell in the Inpaint folder and run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs`.
+
 Desktop support is experimental. Inpaint looks for tools installed by the Windows apps and checks your sign-in. It does not click buttons in the apps. Some versions do not include a compatible tool. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
 
 ## Set up a CLI on Mac, Linux or Windows
