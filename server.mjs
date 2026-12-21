@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
-import { check, edit, pngHeader, roles } from './codex.mjs';
+import { pngHeader, roles } from './images.mjs';
+import * as openai from './codex.mjs';
+import * as google from './antigravity.mjs';
 
 const files = {
   '/': 'index.html',
@@ -50,11 +52,15 @@ function decodeReferences(items = []) {
   });
 }
 
-export async function start(backend = { check, edit }, config = {}) {
+export async function start(backend = openai, config = {}, googleBackend = google) {
+  const providers = new Map([
+    ['openai', backend],
+    ['google', googleBackend],
+  ]);
+  const checking = new Map();
   const token = randomBytes(32).toString('hex');
   let active = null,
-    progress = '',
-    checking;
+    progress = '';
   const authorize = accessPolicy(config, token);
   const handle = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -79,9 +85,18 @@ export async function start(backend = { check, edit }, config = {}) {
         );
       }
       if (authorize(route, req, reply) !== true) return;
-      if (req.method === 'GET' && req.url === '/ready') {
-        checking ??= backend.check().finally(() => (checking = null));
-        await checking;
+      if (req.method === 'GET' && (req.url === '/ready' || req.url.startsWith('/ready?'))) {
+        const name = new URL(req.url, 'http://localhost').searchParams.get('provider') ?? 'openai';
+        if (!providers.has(name)) return reply(400, 'Unknown provider.');
+        if (!checking.has(name))
+          checking.set(
+            name,
+            providers
+              .get(name)
+              .check()
+              .finally(() => checking.delete(name)),
+          );
+        await checking.get(name);
         return reply(200, 'Connected');
       }
       if (req.method === 'GET' && req.url === '/status') return reply(200, progress);
@@ -97,6 +112,8 @@ export async function start(backend = { check, edit }, config = {}) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks));
+      const name = body.provider === undefined ? 'openai' : body.provider;
+      if (!providers.has(name)) return reply(400, 'Unknown provider.');
       let references;
       try {
         references = decodeReferences(body.references);
@@ -114,12 +131,12 @@ export async function start(backend = { check, edit }, config = {}) {
       if (active) return reply(409, 'An edit is already in progress.');
       const controller = new AbortController();
       active = controller;
-      progress = 'Connecting to Codex';
+      progress = name === 'google' ? 'Connecting to Antigravity' : 'Connecting to Codex';
       res.on('close', () => {
         if (!res.writableEnded) controller.abort();
       });
       try {
-        const image = await backend.edit({
+        const image = await providers.get(name).edit({
           photo,
           mask,
           references,
@@ -129,7 +146,7 @@ export async function start(backend = { check, edit }, config = {}) {
             progress = msg;
           },
         });
-        reply(200, image, 'image/png');
+        reply(200, image, image.subarray(0, 8).equals(pngHeader) ? 'image/png' : 'image/jpeg');
       } finally {
         active = null;
         progress = '';

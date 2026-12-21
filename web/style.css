@@ -536,3 +536,20 @@ aside:has(.reference) textarea {
 aside:has(.reference) hr {
   margin: 18px 0;
 }
+.providerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 13px;
+  font-size: 13px;
+}
+#provider {
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 7px 8px;
+  background: white;
+  max-width: 73%;
+}

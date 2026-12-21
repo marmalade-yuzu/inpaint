@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropBounds, composite, backgroundShift } from '../web/pixels.js';
 import { start } from '../server.mjs';
-import { pngHeader } from '../codex.mjs';
+import { pngHeader } from '../images.mjs';
 
 test('crop includes context, clamps at each edge, and rejects empty masks', () => {
   const white = new Uint8ClampedArray(800 * 700 * 4);

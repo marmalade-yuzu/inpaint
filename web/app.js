@@ -75,21 +75,46 @@ async function request(path, options = {}) {
   if (!res.ok) throw Error(await res.text());
   return res;
 }
+const provider = $('provider');
+if (sessionStorage.getItem('inpaint-provider') === 'google') provider.value = 'google';
+let connection = 0;
 async function connect() {
-  $('account').disabled = true;
+  const current = ++connection;
+  const isGoogle = provider.value === 'google';
+  const account = $('account');
+  ready = false;
+  controls();
+  account.disabled = true;
+  account.className = 'plain';
+  account.lastElementChild.textContent = 'Checking sign-in…';
+  account.title = isGoogle
+    ? 'Check Google sign-in through Antigravity'
+    : 'Check ChatGPT sign-in through Codex';
+  $('privacy').textContent = isGoogle
+    ? 'Generating sends the crop, mask and attached references to Google through Antigravity. Google usage limits apply.'
+    : 'Generating sends the crop, mask and attached references to OpenAI using your ChatGPT allowance.';
   try {
-    await request('/ready');
+    await request('/ready?provider=' + provider.value);
+    if (current !== connection) return;
     ready = true;
     message();
   } catch (e) {
-    ready = false;
+    if (current !== connection) return;
     message(e.message);
   }
-  $('account').className = ready ? 'good' : 'bad';
-  $('account').lastElementChild.textContent = ready ? 'ChatGPT connected' : 'Reconnect';
-  $('account').disabled = false;
+  account.className = ready ? 'good' : 'bad';
+  account.lastElementChild.textContent = ready
+    ? isGoogle
+      ? 'Google connected'
+      : 'ChatGPT connected'
+    : 'Reconnect';
+  account.disabled = false;
   controls();
 }
+provider.onchange = () => {
+  sessionStorage.setItem('inpaint-provider', provider.value);
+  connect();
+};
 $('account').onclick = connect;
 $('devices').hidden = !local;
 $('devices').onclick = async () => {
@@ -260,6 +285,7 @@ function controls() {
   $('before').classList.toggle('selected', showBefore);
   $('after').classList.toggle('selected', !showBefore);
   for (const id of ['size', 'brush', 'eraser']) $(id).disabled = locked;
+  provider.disabled = busy;
   $('prompt').disabled = busy;
   screen.style.cursor = space || locked ? 'grab' : 'crosshair';
 }
@@ -580,6 +606,7 @@ $('generate').onclick = async () => {
       signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        provider: provider.value,
         photo: crop(base, box),
         mask: crop(mask, box),
         references: references.map(({ number, role, image }) => ({ number, role, image })),

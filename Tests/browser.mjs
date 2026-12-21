@@ -19,31 +19,45 @@ const output = process.argv[2]
   : PNG.sync.write(disk([10, 54, 151], [239, 233, 219]));
 let sentMask,
   calls = 0;
-const local = await start({
+let googleCalls = 0;
+const google = {
   check: async () => true,
   edit: async (data) => {
-    calls++;
+    googleCalls++;
+    assert.equal(data.references.length, 1);
     sentMask = PNG.sync.read(data.mask);
-    if (calls === 1) {
-      assert.equal(data.prompt, 'blue circle');
-      assert.deepEqual(data.references, []);
-    } else {
-      assert.equal(data.prompt, '');
-      assert.deepEqual(
-        data.references.map((r) => [r.number, r.role]),
-        [
-          [1, 'face'],
-          [3, 'body'],
-        ],
-      );
-      const samples = data.references.map((r) => PNG.sync.read(r.image));
-      assert.equal(samples[0].data[0], 230);
-      assert.equal(samples[1].data[0], 97);
-      assert.equal(samples[1].width, 1024);
-    }
-    return output;
+    return process.argv[3] ? read(process.argv[3]) : output;
   },
-});
+};
+const local = await start(
+  {
+    check: async () => true,
+    edit: async (data) => {
+      calls++;
+      sentMask = PNG.sync.read(data.mask);
+      if (calls === 1) {
+        assert.equal(data.prompt, 'blue circle');
+        assert.deepEqual(data.references, []);
+      } else {
+        assert.equal(data.prompt, '');
+        assert.deepEqual(
+          data.references.map((r) => [r.number, r.role]),
+          [
+            [1, 'face'],
+            [3, 'body'],
+          ],
+        );
+        const samples = data.references.map((r) => PNG.sync.read(r.image));
+        assert.equal(samples[0].data[0], 230);
+        assert.equal(samples[1].data[0], 97);
+        assert.equal(samples[1].width, 1024);
+      }
+      return output;
+    },
+  },
+  {},
+  google,
+);
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
@@ -99,6 +113,41 @@ try {
   assert(final.data[4 * (256 * 512 + 256) + 2] > 130);
   console.log({ outside, inside, changed });
   await page.click('#clear');
+  await page.selectOption('#provider', 'google');
+  await page.waitForSelector('#account.good');
+  assert.match(await page.textContent('#privacy'), /Google through Antigravity/);
+  await page.setInputFiles('#referenceFile', {
+    name: 'reference.png',
+    mimeType: 'image/png',
+    buffer: process.argv[4] ? read(process.argv[4]) : PNG.sync.write(original),
+  });
+  await page.waitForSelector('#role1');
+  await page.fill('#prompt', 'Match Reference 1');
+  await page.click('#generate');
+  await page.waitForSelector('#after');
+  await page.screenshot({ path: '.build/google-preview.png' });
+  const googleDownload = page.waitForEvent('download');
+  await page.click('#save');
+  const file = await googleDownload;
+  await file.saveAs('.build/google-verified.png');
+  const edited = PNG.sync.read(read(await file.path()));
+  let protectedPixels = 0;
+  let changedPixels = 0;
+  for (let i = 0; i < original.data.length; i += 4) {
+    const same = original.data.readUInt32BE(i) === edited.data.readUInt32BE(i);
+    if (!sentMask.data[i]) {
+      assert(same);
+      protectedPixels++;
+    } else if (!same) changedPixels++;
+  }
+  assert(changedPixels > 10000 && protectedPixels === outside);
+  assert.equal(googleCalls, 1);
+  assert.equal(calls, 1);
+  console.log('Google output', { protectedPixels, changedPixels });
+  await page.click('#clear');
+  await page.click('[aria-label="Remove reference 1"]');
+  await page.selectOption('#provider', 'openai');
+  await page.waitForSelector('#account.good');
   await page.fill('#prompt', '');
   const ref = { name: 'private.png', mimeType: 'image/png', buffer: PNG.sync.write(original) };
   const large = new PNG({ width: 1600, height: 900 });

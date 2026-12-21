@@ -4,6 +4,15 @@ A single-purpose local photo editor. Open Inpaint from your Mac’s Applications
 
 Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
 
+## Choose a provider
+
+Select **Provider** above **Generate edit**. Inpaint remembers your selection in this tab. Changing providers checks the selected sign-in and keeps the mask, references and prompt. An error never sends the edit to another service.
+
+- **OpenAI · GPT Image** is the default. It requires Codex signed in with ChatGPT.
+- **Google · Antigravity** uses the Mac’s signed-in Antigravity CLI. Check the account with `agy usage --json`. If needed, run `agy login` on the Mac. Google chooses the built-in image model. Inpaint cannot pin or verify its version. The Google helper runs in a temporary workspace with terminal, MCP and URL operations denied. Antigravity may retain the conversation and image artifacts.
+
+Both options use the same selection, reference controls and local PNG export. Selecting a provider checks availability without submitting photos. **Generate edit** sends the crop, mask, attached reference frames and instructions to that provider. Anyone authorized to use the editor can use either connected account. Review paired devices before sharing access.
+
 ## Reference photos
 
 1. Open the photo to edit and paint the area that may change.
@@ -17,15 +26,15 @@ Each reference is resized locally to at most 1,024 pixels on its longest side. T
 
 ## How it works
 
-The browser decodes JPEG, PNG and WebP into an 8-bit sRGB canvas. The launcher opens a loopback URL with a per-run token. It checks the local Codex sign-in and refuses API-key sessions. Generating sends the prompt, a crop with context, a black-and-white mask and any attached reference images to OpenAI through Codex. The crop can cover the whole photo on small images or large selections. Requests use your plan allowance. Cancel stops the local request but may not prevent usage. The helper removes its temporary input files when the request ends. Codex can retain its generated images and logs locally.
+The browser decodes JPEG, PNG and WebP into an 8-bit sRGB canvas. The launcher opens a loopback URL with a per-run token. It checks the selected local account. Codex must use ChatGPT sign-in. The crop can cover the whole photo on small images or large selections. Requests use your plan allowance. Cancel stops the local request but may not prevent usage. The helper removes its temporary input files when the request ends. Both clients can retain their generated images and logs locally.
 
 The browser resizes the generated crop to fit and copies RGB only where brush coverage reaches 50 percent. It preserves the original canvas alpha and all unselected pixels. Optional tone matching estimates a color shift from the unpainted context and applies it only inside the mask. The model can still move objects within the patch. Check alignment and seams before saving. Transparency, high bit depth, color management and JPEG decoding can affect comparisons to the source file. PNG output does not preserve original camera metadata or a layered edit history. No claims are made about AI labels.
 
 ## Run and test
 
-Requires modern Node.js (tested on 24), the local Codex CLI (tested on 0.179.0) signed in with ChatGPT, and a current browser. No separate API key. Run `node server.mjs` and open the address printed in the terminal. Keep the session link private. For the macOS launcher, run `./build.sh` with Swift and the macOS command-line tools installed. Open the resulting `.build/Inpaint.app`. Quit the launcher from its Dock icon when done. The standalone Node command stays loopback-only. The launcher uses the optional network settings described below.
+Requires modern Node.js (tested on 24), a current browser, and a signed-in Codex CLI (tested on 0.179.0) or Antigravity CLI (tested on 1.6.0). No separate API key. Run `node server.mjs` and open the address printed in the terminal. Keep the session link private. For the macOS launcher, run `./build.sh` with Swift and the macOS command-line tools installed. Open the resulting `.build/Inpaint.app`. Quit the launcher from its Dock icon when done. The standalone Node command stays loopback-only. The launcher uses the optional network settings described below.
 
-Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Pass an existing generated blue-circle PNG as the first argument to replay a real edit without another request.
+Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Optionally pass an existing blue-circle PNG, Google result JPEG and reference PNG as the three arguments to replay edits without another request.
 
 ## Open from another device
 
