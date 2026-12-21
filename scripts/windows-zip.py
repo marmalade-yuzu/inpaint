@@ -1,5 +1,7 @@
 """Build the portable release from an explicit list of public files."""
 from hashlib import sha256
+import os
+import subprocess
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -18,7 +20,7 @@ if sha256(archive.read_bytes()).hexdigest() != '97cde0e6f2bfc44422cdb37ea507ca06
     raise SystemExit('Unexpected Node.js archive checksum. Remove the cached archive and retry.')
 
 output = dist / 'Inpaint-Windows-x64.zip'
-files = ['Start Inpaint.cmd', 'Check providers.cmd', 'scripts/run-node.cmd', 'scripts/check-providers.mjs', 'README.md', 'README.zh-CN.md', 'web/language.js', 'web/tour.js', 'web/presets.js', 'server.mjs', 'network.mjs', 'clients.mjs',
+files = ['Start Inpaint.ps1', 'Start Inpaint.cmd', 'Check providers.cmd', 'scripts/run-node.cmd', 'scripts/check-providers.mjs', 'README.md', 'README.zh-CN.md', 'web/language.js', 'web/tour.js', 'web/presets.js', 'server.mjs', 'network.mjs', 'clients.mjs',
          'codex.mjs', 'antigravity.mjs', 'images.mjs', 'web/app.js', 'web/index.html',
          'web/style.css', 'web/pixels.js']
 with ZipFile(output, 'w', compression=ZIP_DEFLATED) as package, ZipFile(archive) as runtime:
@@ -30,3 +32,16 @@ with ZipFile(output, 'w', compression=ZIP_DEFLATED) as package, ZipFile(archive)
     for file in ('node.exe', 'LICENSE'):
         package.writestr('Inpaint/runtime/' + file, runtime.read(name + '/' + file))
 print(output, sha256(output.read_bytes()).hexdigest())
+
+# The built-in Windows .NET Framework compiler embeds the verified ZIP.
+if os.name == 'nt':
+    compiler = Path(os.environ['SystemRoot']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    exe = dist / 'Inpaint.exe'
+    subprocess.run([
+        str(compiler), '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
+        '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
+        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+        '/win32icon:' + str(root / 'scripts/Inpaint.ico'), '/out:' + str(exe),
+        '/resource:' + str(output) + ',Inpaint.zip', str(root / 'Launcher.cs'),
+    ], cwd=root, check=True)
+    print(exe, sha256(exe.read_bytes()).hexdigest())

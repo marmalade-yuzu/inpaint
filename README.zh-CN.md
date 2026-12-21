@@ -4,21 +4,22 @@
 
 只改照片里的一小块。涂出要改的地方，写下你的要求，再保存结果。蒙版外的画面会保留。
 
-[下载 Windows x64 版](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [下载 Mac 或 Linux 源码包](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
+[下载 Windows x64 版 Inpaint.exe](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint.exe) · [Windows 压缩包](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Mac 或 Linux 源码包](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
 
 ## 在 Windows 上启动
 
-1. 下载上面的 Windows 压缩包。右键点击文件，选择 **全部解压**。压缩包已包含 Node.js，无需安装 Git。
-2. 在这台电脑上打开 **Codex 桌面版** 或 **Google Antigravity** 并登录。已经装好命令行工具（CLI）的用户可以继续使用。
-3. 打开解压后的文件夹，双击 **Start Inpaint.cmd**。保持这个窗口打开。如果浏览器没有自动打开，请把窗口里的完整链接复制到浏览器中。请勿分享这个链接。
-4. 在 **服务商** 中选择 OpenAI（Codex）或 Google（Antigravity）。看到绿点和 **桌面版**，就表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
-5. 用完后先保存图片，再回到命令窗口按 **Ctrl+C** 停止服务。
+1. 在这台电脑上打开 **Codex 桌面版** 或 **Google Antigravity** 并登录。也可以使用已登录的命令行工具（CLI）。
+2. 下载上面的 **Inpaint.exe**，双击打开。文件内含 Node.js，无需安装，也不需要 Git 或 PowerShell。此版本没有代码签名。
+3. 编辑器会在浏览器中打开。编辑时请保持 Inpaint 小窗口打开。需要重新打开网页时，点 **打开编辑器**。
+4. 在 **服务商** 中选择 OpenAI（Codex）或 Google（Antigravity）。看到 **桌面版** 表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
+5. 先保存图片，再点 **退出**。程序会在临时文件夹中运行，正常退出时会清理该文件夹。
 
-双击 **Check providers.cmd** 可以查看两个服务的连接方式和登录状态。检查不会生成图片，也不会消耗图片生成额度。
+部分桌面版本没有可用的辅助程序。如果看到 **重新连接**，请更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
 
-**在 Windows 上用 Git 更新？** 源码版需要安装 [Node.js 24](https://nodejs.org/en/download)。运行 `git pull` 后，双击 **Start Inpaint.cmd**。如果当前窗口的 PATH 中没有 Node，两个启动脚本还会检查常见的安装目录。如果只有 PowerShell 能运行 `node -v`，可以在 Inpaint 文件夹中打开 PowerShell，运行 `node .\server.mjs --open` 启动，或运行 `node .\scripts\check-providers.mjs` 检查连接。
+### 其他 Windows 启动方式
 
-Windows 桌面版支持还在试用阶段。Inpaint 会查找桌面应用安装的辅助程序并检查登录状态，不会操作应用窗口。部分版本可能没有可用的辅助程序。如果看到 **重新连接**，请先更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
+- **Windows 压缩包** 包含 Node.js 和中英文手册。全部解压后双击 **Start Inpaint.cmd** 启动，或双击 **Check providers.cmd** 检查连接。编辑时请保持命令窗口打开，按 **Ctrl+C** 停止。
+- **Git 源码版** 需要安装 [Node.js 24](https://nodejs.org/en/download)。在 Inpaint 文件夹里运行 `git pull` 更新。用 PowerShell 运行 `& ".\Start Inpaint.ps1"` 启动，或运行 `& ".\Start Inpaint.ps1" -CheckProviders` 检查连接。如果系统限制脚本运行，可以直接用 `node .\server.mjs --open` 或 `node .\scripts\check-providers.mjs`，无需修改系统策略。
 
 ## 在 Mac、Linux 或 Windows 上设置 CLI
 
@@ -109,7 +110,7 @@ Windows 桌面版支持还在试用阶段。Inpaint 会查找桌面应用安装�
 
 ## 常见问题
 
-- **连接不上** — Windows 用户可以先双击 **Check providers.cmd**。使用 CLI 时，用上面的命令检查登录状态。刚装好工具时，请重启 Inpaint。选对服务商，再点 **重新连接**。
+- **连接不上** — 使用 Windows 压缩包时可以先双击 **Check providers.cmd**。使用 CLI 时，用上面的命令检查登录状态。刚装好工具时，请重启 Inpaint。选对服务商，再点 **重新连接**。
 - **生成按钮是灰色的** — 先涂出蒙版，再填写描述或选择参考图用途。检查服务商是否已连接。
 - **无法打开之前保存的 PNG** — 请使用同一张原图和未经修改的 PNG。可以试试上次使用的浏览器。
 - **颜色有差别** — 浏览器使用 8 位 sRGB 色彩空间，部分照片的显示效果可能不同。分享前请先检查导出的图片。
@@ -141,4 +142,4 @@ Windows 桌面版支持还在试用阶段。Inpaint 会查找桌面应用安装�
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
 - 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
-- 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。Windows 测试使用模拟账号，不会调用真实的图片生成服务。
+- 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

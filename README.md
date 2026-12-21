@@ -4,21 +4,22 @@
 
 Change part of a photo. Paint over the area you want to edit, describe the change and save the result. Inpaint keeps the rest of the photo in place.
 
-[Download for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Download source for Mac or Linux](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
+[Download Inpaint.exe for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint.exe) · [Windows ZIP](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Mac or Linux source](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
 
 ## Set up on Windows
 
-1. Download the Windows ZIP above. Right-click it and choose **Extract All**. This ZIP includes Node.js. You don’t need Git.
-2. Open **Codex Desktop** or **Google Antigravity** on this PC and sign in. If you already use a CLI, you can keep using it.
-3. In the extracted folder, double-click **Start Inpaint.cmd**. Keep the window open. If your browser stays closed, copy the full link from that window into your browser. Keep this link private.
-4. Under **Provider**, choose OpenAI for Codex or Google for Antigravity. A green dot with **Desktop** means Inpaint connected through the desktop app’s helper. A working standalone CLI takes priority.
-5. Save your work before you stop. Press **Ctrl+C** in the terminal to stop the server.
+1. Open **Codex Desktop** or **Google Antigravity** and sign in on this PC. You can also use a supported CLI.
+2. Download **Inpaint.exe** above and double-click it. It includes Node.js. You don’t need Git, PowerShell or an installer. This release is unsigned.
+3. The editor opens in your browser. Keep the small Inpaint window open. Click **Open editor** there if you need the link again.
+4. Under **Provider**, choose OpenAI for Codex or Google for Antigravity. **Desktop** means the desktop helper connected. A working standalone CLI takes priority.
+5. Save your image before clicking **Quit**. The EXE runs from a temporary folder and removes it on normal exit.
 
-To check both services without editing, double-click **Check providers.cmd**. It shows the connection type for each service. It uses no image credits.
+Some desktop versions do not include a compatible helper. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
 
-**Using Git on Windows?** The source checkout needs [Node.js 24](https://nodejs.org/en/download). After `git pull`, double-click **Start Inpaint.cmd**. Both launchers also check common installation folders if Node is missing from the window’s PATH. If `node -v` works only in PowerShell, open PowerShell in the Inpaint folder and run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs`.
+### Other Windows options
 
-Desktop support is experimental. Inpaint looks for tools installed by the Windows apps and checks your sign-in. It does not click buttons in the apps. Some versions do not include a compatible tool. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
+- **Windows ZIP** includes Node.js and both manuals. Extract the whole folder. Double-click **Start Inpaint.cmd** to start the server or **Check providers.cmd** to check connections. Keep the terminal open while editing. Press **Ctrl+C** to stop.
+- **Git checkout** needs [Node.js 24](https://nodejs.org/en/download). Run `git pull` in the Inpaint folder to update. In PowerShell, run `& ".\Start Inpaint.ps1"` or `& ".\Start Inpaint.ps1" -CheckProviders`. If scripts are restricted, run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs` directly. No policy changes are needed.
 
 ## Set up a CLI on Mac, Linux or Windows
 
@@ -109,7 +110,7 @@ When you generate, the selected tool sends the crop, mask, description and refer
 
 ## If something goes wrong
 
-- **Can’t connect** — On Windows, try **Check providers.cmd**. For a CLI, check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
+- **Can’t connect** — In the Windows ZIP, try **Check providers.cmd**. For a CLI, check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
 - **Generate edit is grey** — Paint a mask. Enter a description or choose a reference role. Check that the provider is connected.
 - **The saved PNG won’t load** — Use the same original and the unmodified PNG. Try the same browser.
 - **Colors look different** — The browser works in 8-bit sRGB. It may display some photos differently. Check the exported file before sharing it.
@@ -141,4 +142,4 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
 - For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
-- Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.
+- Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

@@ -214,7 +214,9 @@ export async function start(backend = openai, config = {}, googleBackend = googl
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = await start(
     undefined,
-    process.argv.includes('--launcher') ? await networkSettings() : {},
+    process.platform === 'darwin' && process.argv.includes('--launcher')
+      ? await networkSettings()
+      : {},
   );
   const chinese = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh');
   if (!process.argv.includes('--launcher')) {

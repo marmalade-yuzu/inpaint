@@ -16,6 +16,8 @@ test(
     const scripts = join(root, 'scripts');
     await mkdir(scripts);
     await copyFile('scripts/run-node.cmd', join(scripts, 'run-node.cmd'));
+    const ps = join(root, 'Start Inpaint.ps1');
+    await copyFile('Start Inpaint.ps1', ps);
     const env = { ...process.env };
     const system = join(process.env.SystemRoot, 'System32');
     const programs = join(root, 'Program Files');
@@ -69,6 +71,23 @@ test(
         );
       }
     }
+    function verifyPowerShell(expected, bundled = false) {
+      const powershell = join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      for (const check of [false, true]) {
+        const result = spawnSync(
+          powershell,
+          ['-NoProfile', '-NonInteractive', '-File', ps, ...(check ? ['-CheckProviders'] : [])],
+          { cwd: tmpdir(), encoding: 'utf8', timeout: 15000 },
+        );
+        assert.equal(result.status, 0, result.stderr);
+        const output = result.stdout.trim().toLowerCase();
+        const [node, args] = output.split('|');
+        assert.equal(args, check ? '' : '--open');
+        if (bundled) assert.equal(node, expected.toLowerCase());
+        else assert(node.endsWith('node.exe'));
+      }
+    }
+    verifyPowerShell();
     verify(null);
     await copyFile(process.execPath, installed);
     verify(installed);
@@ -78,5 +97,6 @@ test(
     await mkdir(dirname(portable));
     await copyFile(process.execPath, portable);
     verify(portable);
+    verifyPowerShell(portable, true);
   },
 );

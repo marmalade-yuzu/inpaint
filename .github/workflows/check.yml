@@ -18,11 +18,25 @@ jobs:
         with:
           node-version: 24
       - run: node --test "Tests/*.test.mjs"
-      - name: Build and launch the portable Windows package
+      - name: Build and launch the Windows EXE and ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           python scripts/windows-zip.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/windows-exe.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Expand-Archive .build/dist/Inpaint-Windows-x64.zip '.build/portable check'
           node Tests/windows-smoke.mjs
+
+      - name: Save the tested Windows downloads
+        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: inpaint-windows
+          path: |
+            .build/dist/Inpaint.exe
+            .build/dist/Inpaint-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
