@@ -57,7 +57,12 @@ const compiler = join(
 );
 const build = spawnSync(
   compiler,
-  ['/nologo', '/r:System.Web.Extensions.dll', '/out:' + helper, 'Tests/windows-helpers.cs'],
+  [
+    '/nologo',
+    '/r:System.Web.Extensions.dll',
+    '/out:' + helper,
+    resolve('Tests', 'windows-helpers.cs'),
+  ],
   { stdio: 'inherit' },
 );
 assert.equal(build.status, 0, build.error?.message);
