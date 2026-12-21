@@ -109,6 +109,17 @@ try {
   await slide('#feather', 40);
   const edge = sample(await download(), 306);
   assert(edge[0] > blue[0] && edge[0] < red[0]);
+  await click('#keepEdge');
+  await slide('#edgeSize', 72);
+  await page.mouse.click(x + width / 2 - (14 * (height - 30)) / 640, y + height / 2);
+  const corrected = await download();
+  assert.deepEqual(sample(corrected, 306), blue);
+  assert.deepEqual(sample(corrected, 283), red);
+  await click('#historyUndo');
+  assert.deepEqual(sample(await download(), 306), edge);
+  await click('#historyRedo');
+  assert.deepEqual((await download()).data, corrected.data);
+  await click('#historyUndo');
   await slide('#inset', 30);
   assert.deepEqual(sample(await download(), 306), red);
   await click('#historyUndo');

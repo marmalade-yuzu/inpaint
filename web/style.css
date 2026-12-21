@@ -702,3 +702,24 @@ aside.layerMode #maskRow {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+#refine {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+#refine h2 {
+  font-size: 14px;
+}
+#refine .tools {
+  margin: 6px 0 10px;
+}
+#edgeHint {
+  font-size: 13px;
+  color: #515452;
+}
+#blending #edgeSize {
+  margin-bottom: 8px;
+}
+#blendHelp {
+  margin-top: 8px;
+}

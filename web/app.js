@@ -264,6 +264,111 @@ $('referenceFile').onchange = (e) => {
   addReferences(files);
 };
 
+let edgeTool = null,
+  edgeStroke = null;
+function edgeTarget() {
+  return layerMode ? activeLayer() : latest;
+}
+function canRefine() {
+  const target = edgeTarget();
+  return (
+    !!target &&
+    !job &&
+    !importing &&
+    !showBefore &&
+    (!layerMode || (target.visible && target.opacity > 0))
+  );
+}
+function edgeControls() {
+  const target = edgeTarget();
+  $('refine').hidden = !(target?.depth ?? target?.blend?.depth);
+  if ($('refine').hidden) {
+    edgeTool = null;
+    return;
+  }
+  const enabled = canRefine();
+  for (const id of ['keepEdge', 'eraseEdge']) {
+    $(id).classList.toggle('selected', edgeTool === id);
+    $(id).setAttribute('aria-pressed', String(edgeTool === id));
+    $(id).disabled = !enabled;
+  }
+  $('edgeUndo').hidden = $('edgeRedo').hidden = layerMode;
+  $('edgeUndo').disabled = !enabled || !target.strokes.length;
+  $('edgeRedo').disabled = !enabled || !target.redo?.length;
+  $('edgeOptions').hidden = !edgeTool;
+  $('edgePx').textContent = $('edgeSize').value + ' px';
+  $('edgeHint').textContent = showBefore
+    ? 'Switch back to the edited view to paint.'
+    : !enabled && layerMode
+      ? 'Show the selected layer and raise opacity to paint.'
+      : edgeTool === 'eraseEdge'
+        ? 'Brush over a correction to restore the regular feather.'
+        : edgeTool
+          ? 'Paint over ghost outlines inside the mask. Hold Space to pan.'
+          : 'Original showing through? Brush with Keep edit to remove feather locally.';
+}
+for (const id of ['keepEdge', 'eraseEdge']) {
+  $(id).onclick = () => {
+    edgeTool = edgeTool === id ? null : id;
+    controls();
+    render();
+  };
+}
+$('edgeSize').oninput = () => {
+  $('edgePx').textContent = $('edgeSize').value + ' px';
+  render();
+};
+function stepEdge(from, to) {
+  if (edgeStroke || !from.length) return;
+  to.push(from.pop());
+  paintBlend();
+}
+$('edgeUndo').onclick = () => stepEdge(latest.strokes, latest.redo);
+$('edgeRedo').onclick = () => stepEdge(latest.redo, latest.strokes);
+
+function addEdgePoint(e) {
+  const target = edgeTarget();
+  const { box, strokes } = target;
+  const { radius, points } = edgeStroke;
+  const x = (e.offsetX - ox) / scale - box.x,
+    y = (e.offsetY - oy) / scale - box.y;
+  const [prevX, prevY] = points.at(-1) ?? [x, y];
+  if (points.length && Math.hypot(prevX - x, prevY - y) < radius * 0.04) return;
+  points.push([x, y]);
+  // Paint the live segment at photo resolution without rebuilding the
+  // entire composite on each pointer move.
+  const u = Math.max(0, Math.floor(Math.min(prevX, x) - radius));
+  const v = Math.max(0, Math.floor(Math.min(prevY, y) - radius));
+  const w = Math.min(box.w, Math.ceil(Math.max(prevX, x) + radius)) - u;
+  const h = Math.min(box.h, Math.ceil(Math.max(prevY, y) + radius)) - v;
+  if (w <= 0 || h <= 0) return;
+  const pending = [...strokes, edgeStroke];
+  const region = { x: box.x + u, y: box.y + v, w, h };
+  if (layerMode) {
+    recompose(
+      layers.map((layer) => (layer === target ? { ...target, strokes: pending } : layer)),
+      region,
+    );
+  } else {
+    const crop = base.getContext('2d').getImageData(region.x, region.y, w, h);
+    const { feather, inset, match } = blendSettings();
+    target.blend.composite(crop.data, feather, inset, match, 1, pending, { x: u, y: v, w, h });
+    result.getContext('2d').putImageData(crop, region.x, region.y);
+    saved = false;
+  }
+}
+function finishEdge() {
+  const path = edgeStroke;
+  edgeStroke = null;
+  if (layerMode) {
+    const layer = activeLayer();
+    updateLayer(layer, { strokes: [...layer.strokes, path] });
+  } else {
+    latest.strokes.push(path);
+    latest.redo = [];
+  }
+}
+
 function controls() {
   const busy = !!job,
     locked = busy || !!result || layerMode;
@@ -321,7 +426,8 @@ function controls() {
   for (const id of ['size', 'brush', 'eraser']) $(id).disabled = locked;
   provider.disabled = busy;
   $('prompt').disabled = busy;
-  screen.style.cursor = space || locked ? 'grab' : 'crosshair';
+  edgeControls();
+  screen.style.cursor = space || (locked && !(edgeTool && canRefine())) ? 'grab' : 'crosshair';
 }
 function render() {
   if (!loaded) return;
@@ -349,16 +455,22 @@ function render() {
     ctx.globalAlpha = 0.54;
     ctx.drawImage(mask, ox, oy, W, H);
     ctx.globalAlpha = 1;
-    if (pointer && !space && !job) {
-      ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, (Number($('size').value) * scale) / 2, 0, Math.PI * 2);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#17171799';
-      ctx.stroke();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = erase ? '#fff' : '#ff9379';
-      ctx.stroke();
+  }
+  const refining = edgeTool && canRefine();
+  if (pointer && !space && !job && (refining || (!result && !layerMode))) {
+    const radius = (Number($(refining ? 'edgeSize' : 'size').value) * scale) / 2;
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, radius, 0, Math.PI * 2);
+    if (refining) {
+      ctx.moveTo(pointer.x + radius * 0.55, pointer.y);
+      ctx.arc(pointer.x, pointer.y, radius * 0.55, 0, Math.PI * 2);
     }
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#17171799';
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = (refining ? edgeTool === 'eraseEdge' : erase) ? '#fff' : '#ff9379';
+    ctx.stroke();
   }
   $('fit').textContent = zoom === 1 ? 'Fit' : Math.round(scale * 100) + '%';
 }
@@ -423,8 +535,19 @@ function addPoint(e) {
   paint(stroke, stroke.points.length - 1);
 }
 screen.onpointerdown = (e) => {
-  if (stroke || pan || e.button > 1) return;
+  if (stroke || edgeStroke || pan || e.button > 1) return;
   screen.setPointerCapture(e.pointerId);
+  if (edgeTool && canRefine() && !space && e.button === 0) {
+    edgeStroke = {
+      id: e.pointerId,
+      points: [],
+      radius: Number($('edgeSize').value) / 2,
+      erase: edgeTool === 'eraseEdge',
+    };
+    addEdgePoint(e);
+    render();
+    return;
+  }
   if (space || e.button === 1 || job || result || layerMode || importing) {
     pan = { x: e.clientX - cx, y: e.clientY - cy, id: e.pointerId };
     return;
@@ -440,9 +563,11 @@ screen.onpointermove = (e) => {
     cy = e.clientY - pan.y;
   }
   if (stroke?.id === e.pointerId) addPoint(e);
+  if (edgeStroke?.id === e.pointerId) addEdgePoint(e);
   render();
 };
 screen.onlostpointercapture = (e) => {
+  if (edgeStroke?.id === e.pointerId) finishEdge();
   if (stroke?.id === e.pointerId) {
     edits.push(stroke);
     stroke = null;
@@ -537,9 +662,17 @@ function recompose(stack, region = { x: 0, y: 0, w: base.width, h: base.height }
     const dw = Math.min(w, left + width - x) - u,
       dh = Math.min(h, top + height - y) - v;
     if (dw <= 0 || dh <= 0) continue;
-    const crop = g.getImageData(x, y, w, h);
-    layer.composite(crop.data, layer.feather, layer.inset, layer.match, layer.opacity / 100);
-    g.putImageData(crop, x, y, u, v, dw, dh);
+    const crop = g.getImageData(x + u, y + v, dw, dh);
+    layer.composite(
+      crop.data,
+      layer.feather,
+      layer.inset,
+      layer.match,
+      layer.opacity / 100,
+      layer.strokes,
+      { x: u, y: v, w: dw, h: dh },
+    );
+    g.putImageData(crop, x + u, y + v);
   }
 }
 function setStack(state) {
@@ -558,7 +691,7 @@ function changeStack(next, id = selected) {
   setStack({ layers: next, selected: id });
 }
 function stepHistory(from, to) {
-  if (!from.length || result || job || importing || stroke) return;
+  if (!from.length || result || job || importing || stroke || edgeStroke) return;
   to.push({ layers, selected });
   setStack(from.pop());
 }
@@ -581,6 +714,7 @@ function keepLayer() {
     recommended,
     depth: blend.depth,
     composite: blend.composite,
+    strokes: latest.strokes,
     thumb: thumbnail(result, box),
     visible: true,
     opacity: 100,
@@ -598,6 +732,7 @@ function keepLayer() {
 $('apply').onclick = keepLayer;
 
 function selectMode(mode) {
+  edgeTool = null;
   layerMode = mode;
   showBefore = false;
   if (mode) refreshLayers();
@@ -702,7 +837,7 @@ window.onbeforeunload = (e) => {
   }
 };
 async function openPhoto(file) {
-  if (!file || job || importing) return;
+  if (!file || job || importing || edgeStroke) return;
   if (unsaved() && !confirm('Open another photo and discard unsaved edits?')) return;
   importing = true;
   controls();
@@ -727,6 +862,7 @@ async function openPhoto(file) {
     $('size').max = Math.max(100, Math.round(Math.max(w, h) * 0.6));
     $('size').value = Math.max(3, Math.round(Math.max(w, h) / 22));
     $('size').oninput();
+    $('edgeSize').value = Math.max(20, Math.round(Math.max(w, h) / 20));
     loaded = true;
     zoom = 1;
     cx = cy = 0;
@@ -808,7 +944,7 @@ function paintBlend(e) {
   const { box, blend } = latest;
   blendLabels();
   const { feather, inset, match } = blendSettings();
-  const pixels = blend.paint(feather, inset, match);
+  const pixels = blend.paint(feather, inset, match, latest.strokes);
   result.getContext('2d').putImageData(new ImageData(pixels, box.w, box.h), box.x, box.y);
   showBefore = saved = false;
   controls();
@@ -848,7 +984,8 @@ function preview(out, box, selection, recovered = false) {
     : $('prompt').value.trim() ||
       references.map((r) => 'Reference ' + r.number + ' · ' + r.role).join(', ');
   const source = recovered ? 'Saved PNG' : provider.value === 'google' ? 'Google' : 'OpenAI';
-  latest = { blend, box, recovered, recommended, prompt, source };
+  edgeTool = null;
+  latest = { blend, box, recovered, recommended, prompt, source, strokes: [], redo: [] };
   result = out;
   setBlendLimits(blend.depth);
   $('blendHelp').textContent = recovered
@@ -1014,7 +1151,9 @@ window.onkeydown = (e) => {
     if (key === 'z' || key === 'y') {
       e.preventDefault();
       const redo = key === 'y' || e.shiftKey;
-      if (layerMode || (!edits.length && !future.length)) {
+      if (result) {
+        $(redo ? 'edgeRedo' : 'edgeUndo').click();
+      } else if (layerMode || (!edits.length && !future.length)) {
         $(redo ? 'historyRedo' : 'historyUndo').click();
       } else $(redo ? 'redo' : 'undo').click();
     }
@@ -1026,7 +1165,14 @@ window.onkeydown = (e) => {
     controls();
     render();
   }
-  if (layerMode) return;
+  if (edgeTool && (e.key === '[' || e.key === ']')) {
+    const slider = $('edgeSize');
+    slider.value =
+      Number(slider.value) + (e.key === ']' ? 1 : -1) * Math.ceil(Number(slider.value) * 0.1);
+    slider.oninput();
+    return;
+  }
+  if (layerMode || result) return;
   if (e.key === 'b' || e.key === 'e') tool(e.key === 'e');
   if (e.key === '[' || e.key === ']') {
     $('size').value =

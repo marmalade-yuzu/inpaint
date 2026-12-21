@@ -235,6 +235,40 @@
             ><input id="match" type="checkbox" checked /> Match surrounding color</label
           >
 
+          <div id="refine">
+            <div class="row">
+              <h2>Local feather</h2>
+              <span class="spacer"></span>
+              <button
+                id="edgeUndo"
+                data-icon="undo"
+                title="Undo brush stroke"
+                aria-label="Undo edge stroke"
+              ></button>
+              <button
+                id="edgeRedo"
+                data-icon="redo"
+                title="Redo brush stroke"
+                aria-label="Redo edge stroke"
+              ></button>
+            </div>
+            <div class="tools">
+              <button id="keepEdge" aria-pressed="false">
+                <span data-icon="brush"></span>Keep edit
+              </button>
+              <button id="eraseEdge" aria-pressed="false">
+                <span data-icon="eraser"></span>Erase
+              </button>
+            </div>
+            <div id="edgeOptions" hidden>
+              <div class="row">
+                <label for="edgeSize">Brush size</label><span class="spacer"></span>
+                <output id="edgePx" for="edgeSize"></output>
+              </div>
+              <input type="range" id="edgeSize" min="4" max="800" value="120" />
+            </div>
+            <p id="edgeHint"></p>
+          </div>
           <p id="blendHelp">Adjust the edge inside your mask. No new generation needed.</p>
         </section>
         <p id="layersTip" class="note" hidden>

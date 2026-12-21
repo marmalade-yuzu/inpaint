@@ -145,3 +145,56 @@ test('a selection covering the full photo has no artificial border', () => {
   assert.equal(out[0], 222);
   assert.equal(out.at(-1), 0);
 });
+
+test('local feather overrides the old silhouette without changing the rest of the blend', () => {
+  const w = 400,
+    h = 360;
+  const source = new Uint8ClampedArray(w * h * 4),
+    patch = source.slice(),
+    mask = source.slice();
+  const at = (x, y) => (y * w + x) * 4;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = at(x, y);
+      const arm = x >= 322 && x < 364 && y >= 120 && y < 225;
+      source.set(arm ? [160, 127, 100, 255] : [88, 85, 80, 255], i);
+      patch.set([82, 82, 80, 255], i);
+      if (x > 10 && x < 380 && y > 10 && y < 350) mask[i + 3] = 255;
+    }
+  mask[at(350, 165) + 3] = 0;
+  const blend = prepareBlend(source, patch, mask, w);
+  const hard = blend.paint(0, 0, true);
+  const soft = blend.paint(137, 0, true);
+  const path = {
+    points: [
+      [343, 120],
+      [343, 225],
+    ],
+    radius: 41,
+  };
+  const fixed = blend.paint(137, 0, true, [path]);
+  assert(soft[at(343, 180)] > hard[at(343, 180)] + 40);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = at(x, y);
+      if (!mask[i + 3]) assert.equal(fixed[i], source[i]);
+      if (x >= 322 && x < 364 && y >= 120 && y < 225) assert.equal(fixed[i], hard[i]);
+      if (x < 300 || y < 77 || y > 268) assert.equal(fixed[i], soft[i]);
+    }
+  const erased = blend.paint(137, 0, true, [path, { ...path, erase: true, radius: 82 }]);
+  assert.deepEqual(erased, soft);
+  const area = { x: 300, y: 70, w: 100, h: 201 };
+  const tile = new Uint8ClampedArray(area.w * area.h * 4);
+  for (let y = 0; y < area.h; y++) {
+    const i = at(area.x, area.y + y);
+    tile.set(source.subarray(i, i + 4 * area.w), 4 * y * area.w);
+  }
+  blend.composite(tile, 137, 0, true, 1, [path], area);
+  for (let y = 0; y < area.h; y++) {
+    const i = at(area.x, area.y + y);
+    assert.deepEqual(
+      tile.subarray(4 * y * area.w, 4 * (y + 1) * area.w),
+      fixed.subarray(i, i + 4 * area.w),
+    );
+  }
+});

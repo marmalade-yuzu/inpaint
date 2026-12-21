@@ -99,6 +99,41 @@ function smooth(x) {
   return x * x * (3 - 2 * x);
 }
 
+// Store brush paths, not full-size bitmaps for every undo step. Rasterize
+// their soft coverage only inside the part of the crop being repainted.
+// Use distance to each segment so speed and pointer frequency do not
+// affect the strength of the brush.
+function edgeCoverage(strokes, area) {
+  if (!strokes.length) return null;
+  const coverage = new Uint8ClampedArray(area.w * area.h);
+  for (const { points, radius, erase } of strokes) {
+    let [ax, ay] = points[0];
+    for (const [bx, by] of points) {
+      const x0 = Math.max(area.x, Math.floor(Math.min(ax, bx) - radius));
+      const y0 = Math.max(area.y, Math.floor(Math.min(ay, by) - radius));
+      const x1 = Math.min(area.x + area.w, Math.ceil(Math.max(ax, bx) + radius));
+      const y1 = Math.min(area.y + area.h, Math.ceil(Math.max(ay, by) + radius));
+      const dx = bx - ax,
+        dy = by - ay,
+        length2 = dx * dx + dy * dy || 1;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const u = x + 0.5 - ax,
+            v = y + 0.5 - ay;
+          const t = Math.min(1, Math.max(0, (u * dx + v * dy) / length2));
+          const distance = Math.sqrt((u - t * dx) ** 2 + (v - t * dy) ** 2);
+          const weight = 255 * smooth((1 - distance / radius) / 0.45);
+          const i = (y - area.y) * area.w + x - area.x;
+          coverage[i] = erase ? Math.min(coverage[i], 255 - weight) : Math.max(coverage[i], weight);
+        }
+      }
+      ax = bx;
+      ay = by;
+    }
+  }
+  return coverage;
+}
+
 // Cache the original and the unblended patch. Each slider change starts
 // from those same pixels, including when the user backs out a correction.
 export function prepareBlend(original, patch, mask, w) {
@@ -115,8 +150,8 @@ export function prepareBlend(original, patch, mask, w) {
   return {
     depth,
     composite,
-    paint(feather, inset, match) {
-      return composite(original.slice(), feather, inset, match);
+    paint(feather, inset, match, strokes) {
+      return composite(original.slice(), feather, inset, match, 1, strokes);
     },
   };
 }
@@ -124,35 +159,54 @@ export function prepareBlend(original, patch, mask, w) {
 // A kept layer retains the generated crop and its mask distances and tone
 // correction. Its backdrop comes from the currently visible layers below it.
 function layerPainter(patch, d, w, shift, { grid, stride, step }) {
-  return function composite(out, feather, inset, match, opacity = 1) {
-    for (let p = 0; p < d.length; p++) {
-      if (!d[p]) continue;
-      const i = 4 * p,
-        dist = d[p] / 8 - 0.5 - inset;
-      if (dist <= 0) continue;
-      const alpha = opacity * (feather ? smooth(dist / feather) : 1);
-      // The tone adjustment reaches farther into the patch than the texture
-      // transition, so a lighting mismatch doesn't require blurring details.
-      const correction = match && feather && dist > 0 ? 1 - smooth(dist / (2 * feather)) : 0;
-      if (!correction) {
-        for (let c = 0; c < 3; c++) {
-          const k = i + c;
-          out[k] = out[k] + alpha * (patch[k] + (match ? shift[c] : 0) - out[k]);
+  return function composite(
+    out,
+    feather,
+    inset,
+    match,
+    opacity = 1,
+    strokes = [],
+    area = { x: 0, y: 0, w, h: d.length / w },
+  ) {
+    const keep = edgeCoverage(strokes, area);
+    for (let row = 0; row < area.h; row++) {
+      let p = (row + area.y) * w + area.x;
+      for (let col = 0; col < area.w; col++, p++) {
+        if (!d[p]) continue;
+        const i = 4 * (row * area.w + col),
+          src = 4 * p;
+        const dist = d[p] / 8 - 0.5 - inset;
+        const weight = keep ? keep[i / 4] / 255 : 0;
+        if (dist <= 0 && !weight) continue;
+        // Crossfade the usual blend with the zero-feather, zero-inset
+        // result. Suppress local tone bleed from the old subject as well.
+        const soft = dist <= 0 ? 0 : feather ? smooth(dist / feather) : 1;
+        const mix = soft * (1 - weight) + weight;
+        const alpha = opacity * mix;
+        const correction =
+          match && feather && dist > 0 && mix
+            ? ((1 - smooth(dist / (2 * feather))) * soft * (1 - weight)) / mix
+            : 0;
+        if (!correction) {
+          for (let c = 0; c < 3; c++) {
+            const k = i + c;
+            out[k] = out[k] + alpha * (patch[src + c] + (match ? shift[c] : 0) - out[k]);
+          }
+          continue;
         }
-        continue;
-      }
-      const u = (p % w) / step,
-        v = Math.floor(p / w) / step;
-      const x = u % 1,
-        y = v % 1,
-        k = 4 * (Math.floor(u) + stride * Math.floor(v));
-      for (let c = 0; c < 3; c++) {
-        const top = k + c,
-          bottom = top + 4 * stride;
-        const local =
-          (1 - y) * ((1 - x) * grid[top] + x * grid[top + 4]) +
-          y * ((1 - x) * grid[bottom] + x * grid[bottom + 4]);
-        out[i + c] += alpha * (patch[i + c] + shift[c] + correction * local - out[i + c]);
+        const u = (p % w) / step,
+          v = Math.floor(p / w) / step;
+        const x = u % 1,
+          y = v % 1,
+          k = 4 * (Math.floor(u) + stride * Math.floor(v));
+        for (let c = 0; c < 3; c++) {
+          const top = k + c,
+            bottom = top + 4 * stride;
+          const local =
+            (1 - y) * ((1 - x) * grid[top] + x * grid[top + 4]) +
+            y * ((1 - x) * grid[bottom] + x * grid[bottom + 4]);
+          out[i + c] += alpha * (patch[src + c] + shift[c] + correction * local - out[i + c]);
+        }
       }
     }
     return out;
