@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { accessPolicy, networkSettings, routeFor } from './network.mjs';
 import { check, edit, pngHeader } from './codex.mjs';
 
 const files = {
@@ -18,13 +19,13 @@ function decode(value) {
   return png;
 }
 
-export async function start(backend = { check, edit }) {
+export async function start(backend = { check, edit }, config = {}) {
   const token = randomBytes(32).toString('hex');
   let active = null,
-    base,
     progress = '',
     checking;
-  const server = createServer(async (req, res) => {
+  const authorize = accessPolicy(config, token);
+  const handle = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
@@ -36,11 +37,8 @@ export async function start(backend = { check, edit }) {
       if (!res.destroyed) res.writeHead(code, { 'Content-Type': type }).end(data);
     }
     try {
-      if (
-        'http://' + req.headers.host !== base ||
-        (req.headers.origin && req.headers.origin !== base)
-      )
-        return reply(403, 'Forbidden');
+      const route = routeFor(req, config);
+      if (!route) return reply(403, 'Forbidden');
       if (req.method === 'GET' && Object.hasOwn(files, req.url)) {
         const file = files[req.url];
         return reply(
@@ -49,8 +47,7 @@ export async function start(backend = { check, edit }) {
           types[file.split('.').pop()],
         );
       }
-      if (req.headers.authorization !== 'Bearer ' + token)
-        return reply(403, 'Open this page from the Inpaint launcher.');
+      if (authorize(route, req, reply) !== true) return;
       if (req.method === 'GET' && req.url === '/ready') {
         checking ??= backend.check().finally(() => (checking = null));
         await checking;
@@ -100,23 +97,41 @@ export async function start(backend = { check, edit }) {
     } catch (e) {
       reply(500, e.message);
     }
-  });
-  await new Promise((resolve, reject) =>
-    server.once('error', reject).listen(0, '127.0.0.1', resolve),
-  );
-  base = 'http://127.0.0.1:' + server.address().port;
+  };
+  const servers = [];
+  async function listen(ip, port) {
+    const server = createServer(handle);
+    await new Promise((resolve, reject) => server.once('error', reject).listen(port, ip, resolve));
+    servers.push(server);
+    return server.address().port;
+  }
+  const port = await listen('127.0.0.1', config.port ?? 0);
+  const base = 'http://127.0.0.1:' + port;
+  for (const ip of config.lan ?? []) {
+    try {
+      await listen(ip, port);
+    } catch (e) {
+      console.error('Cannot start Inpaint on', ip, e.message);
+    }
+  }
+  config.lan = servers.slice(1).map((s) => s.address().address);
   return {
     url: base + '/#' + token,
     close: () => {
       active?.abort();
-      server.close();
-      server.closeAllConnections();
+      for (const server of servers) {
+        server.close();
+        server.closeAllConnections();
+      }
     },
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const app = await start();
+  const app = await start(
+    undefined,
+    process.argv.includes('--launcher') ? await networkSettings() : {},
+  );
   console.log(app.url);
   process.once('SIGINT', app.close);
   process.once('SIGTERM', app.close);

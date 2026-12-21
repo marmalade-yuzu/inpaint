@@ -19,7 +19,12 @@ for (const el of document.querySelectorAll('[data-icon]')) {
     icons[el.dataset.icon] +
     '"/></svg>';
 }
-const headers = { authorization: 'Bearer ' + location.hash.slice(1) };
+const local = location.hostname === '127.0.0.1';
+const headers = { 'X-Inpaint': '1' };
+if (local) headers.authorization = 'Bearer ' + location.hash.slice(1);
+else if (sessionStorage.getItem('inpaint-session'))
+  headers.authorization = 'Bearer ' + sessionStorage.getItem('inpaint-session');
+
 const screen = $('screen'),
   stage = $('stage'),
   ctx = screen.getContext('2d');
@@ -63,6 +68,10 @@ function message(text = '') {
 }
 async function request(path, options = {}) {
   const res = await fetch(path, { ...options, headers: { ...headers, ...options.headers } });
+  if (res.status === 401 && !$('pairing').open) {
+    $('pairInput').value = '';
+    $('pairing').showModal();
+  }
   if (!res.ok) throw Error(await res.text());
   return res;
 }
@@ -82,6 +91,48 @@ async function connect() {
   controls();
 }
 $('account').onclick = connect;
+$('devices').hidden = !local;
+$('devices').onclick = async () => {
+  try {
+    const { code, tail, lan } = await (await request('/devices', { method: 'POST' })).json();
+    $('tailLink').textContent = $('tailLink').href = tail;
+    $('lanDetails').hidden = lan.length === 0;
+    $('lanLinks').replaceChildren(
+      ...lan.map((address) => {
+        const a = document.createElement('a');
+        a.href = a.textContent = address;
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+        return a;
+      }),
+    );
+    $('pairCode').textContent = code;
+    $('sharing').showModal();
+  } catch (e) {
+    message(e.message);
+  }
+};
+$('pairForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('pairButton').disabled = true;
+  try {
+    const res = await request('/pair', {
+      method: 'POST',
+      headers: { 'X-Inpaint-Code': $('pairInput').value },
+    });
+    const token = await res.text();
+    sessionStorage.setItem('inpaint-session', token);
+    headers.authorization = 'Bearer ' + token;
+    $('pairInput').value = '';
+    $('pairError').textContent = '';
+    $('pairing').close();
+    await connect();
+  } catch (e) {
+    $('pairError').textContent = e.message;
+  } finally {
+    $('pairButton').disabled = false;
+  }
+};
 function controls() {
   const busy = !!job,
     locked = busy || !!result;
@@ -454,6 +505,7 @@ $('save').onclick = () => {
   }, 'image/png');
 };
 window.onkeydown = (e) => {
+  if ($('pairing').open || $('sharing').open) return;
   if (e.target.tagName === 'TEXTAREA') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();
     return;

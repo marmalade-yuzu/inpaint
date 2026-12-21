@@ -23,6 +23,7 @@
         >Inpaint
       </div>
       <span class="spacer"></span>
+      <button id="devices" hidden>Devices</button>
       <button id="account" class="plain" title="Check ChatGPT sign-in through Codex">
         <i></i><span>Checking sign-in…</span>
       </button>
@@ -163,6 +164,46 @@
         <div id="help">Scroll to zoom · Hold Space to pan<br />Use [ and ] to resize the brush</div>
       </aside>
     </main>
+    <dialog id="sharing" aria-labelledby="sharingTitle">
+      <h2 id="sharingTitle">Connect another device</h2>
+      <p>For encrypted access, open this link on a device signed into your Tailscale account.</p>
+      <a id="tailLink" target="_blank" rel="noreferrer"></a>
+      <section id="lanDetails">
+        <hr />
+        <h2>Local network</h2>
+        <p>Use a trusted LAN only. Photos and pairing details travel over unencrypted HTTP.</p>
+        <div id="lanLinks"></div>
+        <output id="pairCode"></output>
+        <p>
+          One use within five minutes. Only pair devices you trust to use your ChatGPT allowance.
+        </p>
+      </section>
+      <form method="dialog"><button class="dark">Done</button></form>
+    </dialog>
+    <dialog id="pairing" aria-labelledby="pairTitle">
+      <h2 id="pairTitle">Pair with Inpaint</h2>
+      <p>
+        On the Mac, open Inpaint and select <strong>Devices</strong>. Enter the eight-digit code
+        shown there.
+      </p>
+      <form id="pairForm">
+        <input
+          id="pairInput"
+          type="text"
+          aria-label="Pairing code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+          pattern="[0-9]{8}"
+          maxlength="8"
+          required
+          autofocus
+          placeholder="00000000"
+        />
+        <p id="pairError" role="alert"></p>
+        <button class="dark" id="pairButton">Connect</button>
+      </form>
+      <p>Use this HTTP link only on a trusted LAN. For encrypted access, use Tailscale.</p>
+    </dialog>
     <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
     <script type="module" src="/app.js"></script>
   </body>
