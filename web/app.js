@@ -1,4 +1,4 @@
-import { cropBounds, composite } from './pixels.js';
+import { cropBounds, prepareBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -271,14 +271,30 @@ function controls() {
   for (const el of $('referenceList').querySelectorAll('select,button'))
     el.disabled = busy || importing;
   $('save').disabled = busy || !(result || dirty);
+  const recovered = !!result && latest.recovered;
+  document.querySelector('aside').classList.toggle('recovering', recovered);
+  $('maskTitle').textContent = result ? 'Blend edges' : 'Mask';
+  $('painting').hidden = !!result;
+  $('blending').hidden = $('autoBlend').hidden = $('apply').hidden = $('views').hidden = !result;
+  $('undo').hidden = $('redo').hidden = !!result;
+  $('recover').hidden = !loaded || !!result;
+  $('recover').disabled = busy || importing;
+  $('feather').disabled =
+    $('inset').disabled =
+    $('autoBlend').disabled =
+      busy || !latest?.blend.depth;
   $('generate').disabled =
-    !ready || busy || importing || !hasMask || (!guided() && !$('prompt').value.trim());
+    recovered ||
+    !ready ||
+    busy ||
+    importing ||
+    !hasMask ||
+    (!guided() && !$('prompt').value.trim());
   $('action').textContent = result ? 'Generate again' : 'Generate edit';
   $('undo').disabled = locked || !edits.length;
   $('redo').disabled = locked || !future.length;
-  $('clear').disabled = busy || !hasMask;
+  $('clear').disabled = busy || (!result && !hasMask);
   $('clear').textContent = result ? 'Discard' : 'Clear';
-  $('tone').hidden = $('apply').hidden = $('views').hidden = !result;
   $('apply').disabled = $('match').disabled = busy;
   if (!result) latest = null;
   $('loading').hidden = !busy;
@@ -560,24 +576,134 @@ function crop(c, { x, y, w, h }) {
   }
   return out.toDataURL('image/png').split(',')[1];
 }
-async function merge(blob, box) {
-  const { x, y, w, h } = box;
-  const patch = await createImageBitmap(blob);
-  const out = canvas(base.width, base.height);
-  const g = out.getContext('2d', { willReadFrequently: true });
-  g.drawImage(base, 0, 0);
-  const initial = g.getImageData(x, y, w, h);
-  g.drawImage(patch, x, y, w, h);
-  patch.close();
-  const clipped = composite(
-    initial.data,
-    g.getImageData(x, y, w, h).data,
-    maskCtx.getImageData(x, y, w, h).data,
-    $('match').checked,
-  );
-  g.putImageData(new ImageData(clipped, w, h), x, y);
-  return out;
+function paintBlend() {
+  if (!latest || !result) return;
+  const { box, blend } = latest;
+  const feather = Number($('feather').value),
+    inset = Number($('inset').value);
+  $('featherPx').textContent = feather + ' px';
+  $('insetPx').textContent = inset + ' px';
+  const pixels = blend.paint(feather, inset, $('match').checked);
+  result.getContext('2d').putImageData(new ImageData(pixels, box.w, box.h), box.x, box.y);
+  showBefore = saved = false;
+  controls();
+  render();
 }
+function autoBlend() {
+  if (!latest) return;
+  $('feather').value = latest.recommended;
+  $('inset').value = 0;
+  $('match').checked = true;
+  paintBlend();
+}
+$('autoBlend').onclick = autoBlend;
+$('match').onchange = paintBlend;
+$('feather').oninput = $('inset').oninput = paintBlend;
+
+function preview(out, box, selection, recovered = false) {
+  const { x, y, w, h } = box;
+  const original = base.getContext('2d').getImageData(x, y, w, h).data;
+  const patch = out.getContext('2d').getImageData(x, y, w, h).data;
+  const blend = prepareBlend(original, patch, selection, w);
+  const portrait = recovered || references.some((r) => r.role === 'face');
+  const recommended = Math.min(
+    portrait ? 96 : 12,
+    Math.round(blend.depth * (portrait ? 0.32 : 0.035)),
+  );
+  latest = { blend, box, recovered, recommended };
+  result = out;
+  $('feather').max = Math.max(1, Math.min(192, Math.floor(blend.depth)));
+  $('inset').max = Math.min(128, Math.floor(blend.depth * 0.75));
+  $('blendHelp').textContent = recovered
+    ? 'Blending the differences between the two photos locally. No images are uploaded.'
+    : 'Feather softens the edge. Inset brings back the original along the border. Both stay inside the mask.';
+  autoBlend();
+}
+
+async function merge(blob, box, signal) {
+  const patch = await createImageBitmap(blob);
+  try {
+    if (signal.aborted) return;
+    const { x, y, w, h } = box;
+    const out = canvas(base.width, base.height);
+    const g = out.getContext('2d', { willReadFrequently: true });
+    g.drawImage(base, 0, 0);
+    g.drawImage(patch, x, y, w, h);
+    preview(out, box, maskCtx.getImageData(x, y, w, h).data);
+  } finally {
+    patch.close();
+  }
+}
+
+// A PNG from an older Inpaint session has no saved brush strokes. Infer
+// the editable pixels from an exact comparison against the same original.
+function differenceMask(edited) {
+  const a = base.getContext('2d'),
+    b = edited.getContext('2d');
+  const { width, height } = base;
+  let x0 = width,
+    x1 = -1,
+    y0 = height,
+    y1 = -1,
+    count = 0;
+  const changed = new Uint8Array(width * height);
+  for (let row = 0; row < height; row += 128) {
+    const rows = Math.min(height - row, 128);
+    const left = new Uint32Array(a.getImageData(0, row, width, rows).data.buffer);
+    const right = new Uint32Array(b.getImageData(0, row, width, rows).data.buffer);
+    for (let i = 0; i < left.length; i++) {
+      if (left[i] === right[i]) continue;
+      const x = i % width,
+        y = row + Math.floor(i / width);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      count++;
+      changed[row * width + i] = 255;
+    }
+  }
+  if (!count)
+    throw Error('No differences found. Open the original first, then select the saved edit.');
+  if (count > width * height * 0.9)
+    throw Error(
+      'Nearly every pixel differs. Use the same original and the unmodified Inpaint PNG.',
+    );
+  const x = Math.max(0, x0 - 1),
+    y = Math.max(0, y0 - 1);
+  const w = Math.min(width, x1 + 2) - x,
+    h = Math.min(height, y1 + 2) - y;
+  const selection = new Uint8Array(w * h * 4);
+  for (let v = 0; v < h; v++)
+    for (let u = 0; u < w; u++) selection[(v * w + u) * 4 + 3] = changed[(y + v) * width + x + u];
+  return { box: { x, y, w, h }, selection };
+}
+$('recover').onclick = () => $('previous').click();
+$('previous').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || job || importing || result || !loaded) return;
+  importing = true;
+  controls();
+  let photo;
+  try {
+    if (file.type !== 'image/png') throw Error('Select the PNG exported by Inpaint.');
+    photo = await readPhoto(file);
+    if (photo.width !== base.width || photo.height !== base.height)
+      throw Error('The edited PNG must have the same dimensions as the original.');
+    const out = canvas(base.width, base.height);
+    out.getContext('2d', { willReadFrequently: true }).drawImage(photo, 0, 0);
+    const { box, selection } = differenceMask(out);
+    preview(out, box, selection, true);
+    message();
+  } catch (err) {
+    message(err.message);
+  } finally {
+    photo?.close();
+    importing = false;
+    controls();
+  }
+};
 $('generate').onclick = async () => {
   const box = cropBounds(
     maskCtx.getImageData(0, 0, mask.width, mask.height).data,
@@ -614,28 +740,12 @@ $('generate').onclick = async () => {
       }),
     });
     const blob = await res.blob();
-    const merged = await merge(blob, box);
-    if (!signal.aborted) {
-      latest = { blob, box };
-      result = merged;
-      showBefore = saved = false;
-    }
+    await merge(blob, box, signal);
   } catch (e) {
     if (!signal.aborted) message(e.message);
   } finally {
     clearInterval(timer);
     job = null;
-    controls();
-    render();
-  }
-};
-$('match').onchange = async () => {
-  const current = latest;
-  if (!current || job) return;
-  const merged = await merge(current.blob, current.box);
-  if (current === latest) {
-    result = merged;
-    showBefore = saved = false;
     controls();
     render();
   }

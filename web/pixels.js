@@ -22,17 +22,132 @@ export function cropBounds(alpha, width, height) {
   return { x, y, w, h };
 }
 
-// The model never supplies the base image. Only covered pixels are replaced.
-export function composite(original, patch, mask, match = false) {
-  if (original.length !== patch.length || mask.length !== patch.length)
-    throw Error('Mismatched crop dimensions.');
-  const out = original.slice();
-  const shift = match ? backgroundShift(original, patch, mask) : [0, 0, 0];
-  for (let i = 0; i < out.length; i += 4) {
-    if (mask[i + 3] < 128) continue;
-    for (let k = 0; k < 3; k++) out[i + k] = patch[i + k] + shift[k];
+// Approximate distance to the nearest protected pixel, in eighths of a pixel.
+// Photo borders are not mask edges. An erased hole is a protected region.
+function insideDistance(mask, w) {
+  const n = mask.length / 4,
+    d = new Uint16Array(n);
+  const far = 65535;
+  for (let p = 0; p < n; p++) {
+    if (mask[4 * p + 3] < 128) continue;
+    const left = p % w > 0;
+    let v = left ? d[p - 1] + 8 : far;
+    if (p >= w) {
+      v = Math.min(v, d[p - w] + 8);
+      if (left) v = Math.min(v, d[p - w - 1] + 11);
+      if (p % w < w - 1) v = Math.min(v, d[p - w + 1] + 11);
+    }
+    d[p] = Math.min(v, far);
   }
-  return out;
+  let max = 0;
+  for (let p = n - 1; p >= 0; p--) {
+    if (!d[p]) continue;
+    const right = p % w < w - 1;
+    let v = d[p];
+    if (right) v = Math.min(v, d[p + 1] + 8);
+    if (p + w < n) {
+      v = Math.min(v, d[p + w] + 8);
+      if (right) v = Math.min(v, d[p + w + 1] + 11);
+      if (p % w > 0) v = Math.min(v, d[p + w - 1] + 11);
+    }
+    d[p] = v;
+    max = Math.max(max, v);
+  }
+  return { d, depth: max === far ? 0 : max / 8 };
+}
+
+// Estimate slowly varying color differences on a coarse grid. Downweight
+// large changes in subject detail, and never sample outside the painted area.
+function toneGrid(original, patch, d, w, depth, shift) {
+  const step = Math.max(8, Math.min(48, Math.round(depth * 0.15)));
+  const stride = Math.ceil(w / step) + 1;
+  const grid = new Float32Array(stride * (Math.ceil(d.length / w / step) + 1) * 4);
+  const add = (j, weight, r, g, b) => {
+    grid[j] += r * weight;
+    grid[j + 1] += g * weight;
+    grid[j + 2] += b * weight;
+    grid[j + 3] += weight;
+  };
+  for (let p = 0; p < d.length; p++) {
+    if (!d[p]) continue;
+    const i = 4 * p;
+    const r = original[i] - patch[i] - shift[0],
+      g = original[i + 1] - patch[i + 1] - shift[1],
+      b = original[i + 2] - patch[i + 2] - shift[2];
+    const diff = Math.max(Math.abs(r), Math.abs(g), Math.abs(b));
+    if (diff >= 80) continue;
+    const weight = (1 - diff / 80) ** 2;
+    const u = (p % w) / step,
+      v = Math.floor(p / w) / step;
+    const x = u % 1,
+      y = v % 1,
+      k = 4 * (Math.floor(u) + stride * Math.floor(v));
+    add(k, weight * (1 - x) * (1 - y), r, g, b);
+    add(k + 4, weight * x * (1 - y), r, g, b);
+    add(k + 4 * stride, weight * (1 - x) * y, r, g, b);
+    add(k + 4 * stride + 4, weight * x * y, r, g, b);
+  }
+  for (let i = 0; i < grid.length; i += 4) {
+    const count = Math.max(grid[i + 3], step * step * 0.035);
+    for (let k = i; k < i + 3; k++) grid[k] = Math.max(-32, Math.min(32, grid[k] / count));
+  }
+  return { grid, stride, step };
+}
+function smooth(x) {
+  if (x >= 1) return 1;
+  if (x <= 0) return 0;
+  return x * x * (3 - 2 * x);
+}
+
+// Cache the original and the unblended patch. Each slider change starts
+// from those same pixels, including when the user backs out a correction.
+export function prepareBlend(original, patch, mask, w) {
+  if (
+    original.length !== patch.length ||
+    mask.length !== patch.length ||
+    !w ||
+    original.length % (w * 4)
+  )
+    throw Error('Mismatched crop dimensions.');
+  const { d, depth } = insideDistance(mask, w);
+  const shift = backgroundShift(original, patch, mask);
+  const { grid, stride, step } = toneGrid(original, patch, d, w, depth, shift);
+  const out = original.slice();
+  function paint(feather, inset, match) {
+    for (let p = 0; p < d.length; p++) {
+      if (!d[p]) continue;
+      const i = 4 * p,
+        dist = d[p] / 8 - 0.5 - inset;
+      const alpha = dist <= 0 ? 0 : feather ? smooth(dist / feather) : 1;
+      // The tone adjustment reaches farther into the patch than the texture
+      // transition, so a lighting mismatch doesn't require blurring details.
+      const correction = match && feather && dist > 0 ? 1 - smooth(dist / (2 * feather)) : 0;
+      if (!correction) {
+        for (let c = 0; c < 3; c++) {
+          const k = i + c;
+          out[k] = original[k] + alpha * (patch[k] + (match ? shift[c] : 0) - original[k]);
+        }
+        continue;
+      }
+      const u = (p % w) / step,
+        v = Math.floor(p / w) / step;
+      const x = u % 1,
+        y = v % 1,
+        k = 4 * (Math.floor(u) + stride * Math.floor(v));
+      for (let c = 0; c < 3; c++) {
+        const top = k + c,
+          bottom = top + 4 * stride;
+        const local =
+          (1 - y) * ((1 - x) * grid[top] + x * grid[top + 4]) +
+          y * ((1 - x) * grid[bottom] + x * grid[bottom + 4]);
+        out[i + c] =
+          original[i + c] +
+          alpha * (patch[i + c] + shift[c] + correction * local - original[i + c]);
+      }
+    }
+    return out;
+  }
+  return { depth, paint };
 }
 
 // Estimate a consistent channel offset from protected context. Skip noisy

@@ -112,7 +112,8 @@
       </section>
       <aside>
         <div class="row">
-          <h2>Mask</h2>
+          <h2 id="maskTitle">Mask</h2>
+          <button id="autoBlend" hidden>Auto</button>
           <span class="spacer"></span>
           <button
             id="undo"
@@ -128,19 +129,47 @@
           ></button>
           <button id="clear">Clear</button>
         </div>
-        <div class="tools">
-          <button class="selected" id="brush" aria-pressed="true" title="Brush (B)">
-            <span data-icon="brush"></span>Brush</button
-          ><button id="eraser" aria-pressed="false" title="Eraser (E)">
-            <span data-icon="eraser"></span>Eraser
+        <div id="painting">
+          <div class="tools">
+            <button class="selected" id="brush" aria-pressed="true" title="Brush (B)">
+              <span data-icon="brush"></span>Brush</button
+            ><button id="eraser" aria-pressed="false" title="Eraser (E)">
+              <span data-icon="eraser"></span>Eraser
+            </button>
+          </div>
+          <div class="row">
+            <label for="size">Brush size</label><span class="spacer"></span
+            ><output id="px">60 px</output>
+          </div>
+          <input id="size" type="range" min="1" max="400" value="60" />
+          <div id="tip"><span></span>Only the painted area will change.</div>
+          <button
+            id="recover"
+            class="light"
+            hidden
+            title="Open a PNG saved from this original and blend its edges locally"
+          >
+            Blend saved PNG…
           </button>
+          <input type="file" id="previous" accept="image/png" hidden />
         </div>
-        <div class="row">
-          <label for="size">Brush size</label><span class="spacer"></span
-          ><output id="px">60 px</output>
-        </div>
-        <input id="size" type="range" min="1" max="400" value="60" />
-        <div id="tip"><span></span>Only the painted area will change.</div>
+        <section id="blending" hidden>
+          <div class="row">
+            <label for="feather">Feather</label><span class="spacer"></span>
+            <output id="featherPx" for="feather"></output>
+          </div>
+          <input type="range" id="feather" min="0" max="160" value="0" />
+          <div class="row">
+            <label for="inset">Inset</label><span class="spacer"></span>
+            <output id="insetPx" for="inset"></output>
+          </div>
+          <input type="range" id="inset" min="0" max="96" value="0" />
+          <label id="tone"
+            ><input id="match" type="checkbox" checked /> Match surrounding color</label
+          >
+
+          <p id="blendHelp">Adjust the edge inside your mask. No new generation needed.</p>
+        </section>
         <hr />
         <section id="references" aria-label="Reference photos">
           <div class="row">
@@ -177,7 +206,7 @@
             <button type="button">×</button>
           </div>
         </template>
-        <h2><label for="prompt">Describe the edit</label></h2>
+        <h2 id="editHeading"><label for="prompt">Describe the edit</label></h2>
         <textarea
           id="prompt"
           maxlength="1800"
@@ -193,9 +222,6 @@
         <button id="generate" class="dark" disabled>
           <span data-icon="spark"></span><span id="action">Generate edit</span>
         </button>
-        <label id="tone" hidden
-          ><input id="match" type="checkbox" checked /> Match surrounding color</label
-        >
         <button id="apply" class="light" hidden>Keep edit &amp; paint again</button>
         <p class="note" id="privacy"></p>
         <div id="error" role="alert" hidden></div>

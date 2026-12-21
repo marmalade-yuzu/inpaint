@@ -260,14 +260,16 @@ button.selected {
 .tools button.selected svg {
   color: #e25944;
 }
-#px {
+#px,
+#blending output {
   background: #f4f4f2;
   border-radius: 6px;
   padding: 5px 9px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-#size {
+#size,
+#blending input[type='range'] {
   margin: 12px 0 17px;
   width: 100%;
   cursor: pointer;
@@ -552,4 +554,33 @@ aside:has(.reference) hr {
   padding: 7px 8px;
   background: white;
   max-width: 73%;
+}
+
+#blending {
+  margin-top: 13px;
+}
+#blending #tone {
+  margin: 0 0 9px;
+}
+#blendHelp {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+#autoBlend {
+  font-size: 12px;
+  padding: 5px 9px;
+  background: #f2f3f3;
+  margin-left: 7px;
+}
+#recover {
+  margin-top: 14px;
+  width: 100%;
+  height: 33px;
+}
+aside.recovering :is(#references, #editHeading, #prompt, .providerRow, #generate, #privacy) {
+  display: none;
+}
+aside.recovering hr {
+  margin: 16px 0 5px;
 }

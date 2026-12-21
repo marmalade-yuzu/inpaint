@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cropBounds, composite, backgroundShift } from '../web/pixels.js';
+import { cropBounds, prepareBlend, backgroundShift } from '../web/pixels.js';
 import { start } from '../server.mjs';
 import { pngHeader } from '../images.mjs';
 
@@ -31,7 +31,7 @@ test('preserves all protected pixels and original alpha with or without color ma
   }
   assert.deepEqual(backgroundShift(photo, patch, mask), [-10, 2, -5]);
   for (const match of [true, false]) {
-    const result = composite(photo, patch, mask, match);
+    const result = prepareBlend(photo, patch, mask, 64).paint(0, 0, match);
     for (let i = 0; i < photo.length; i += 4) {
       if (mask[i + 3] === 255)
         assert.deepEqual(
@@ -72,4 +72,76 @@ test('the local server rejects missing credentials, foreign origins and malforme
   assert.equal(count, 0);
   assert.equal((await fetch(path, { method: 'POST', headers, body: body(png) })).status, 200);
   assert.equal(count, 1);
+});
+
+test('edge adjustments stay inside the mask, preserve the center and can be reversed', () => {
+  const w = 101;
+  const base = new Uint8ClampedArray(w * w * 4),
+    patch = base.slice(),
+    mask = base.slice();
+  const at = (x, y = 50) => (x + y * w) * 4;
+  for (let p = 0; p < w * w; p++) {
+    const x = p % w,
+      y = Math.floor(p / w);
+    base.set([100, 140, 180, 255], 4 * p);
+    patch.set([200, 170, 115, 255], 4 * p);
+    if (x >= 10 && x <= 90 && y >= 10 && y <= 90) mask[p * 4 + 3] = 255;
+  }
+  mask[at(70) + 3] = 0;
+  const blend = prepareBlend(base, patch, mask, w);
+  const hard = blend.paint(0, 0, false).slice();
+  assert.equal(hard[at(10)], 200);
+  const soft = blend.paint(14, 0, false);
+  assert.equal(soft[at(10)], 100);
+  assert.equal(soft[at(50)], 200);
+  assert.equal(soft[at(70)], 100);
+  assert.equal(soft[at(71)], 100);
+  for (let x = 10; x <= 24; x++) {
+    assert(soft[at(x)] >= soft[at(x - 1)]);
+    assert(soft[at(x)] - soft[at(x - 1)] <= 11);
+  }
+  const inset = blend.paint(4, 8, true);
+  assert.equal(inset[at(17)], 100);
+  assert.equal(inset[at(26)], 200);
+  for (let i = 0; i < base.length; i += 4)
+    if (!mask[i + 3]) assert.deepEqual(inset.slice(i, i + 4), base.slice(i, i + 4));
+  assert.deepEqual(blend.paint(0, 0, false), hard);
+});
+
+test('local tone compensation reduces opposite color seams without fading the central detail', () => {
+  const w = 240,
+    h = 240;
+  const base = new Uint8ClampedArray(w * h * 4),
+    patch = base.slice(),
+    mask = base.slice();
+  for (let i = 0; i < base.length; i += 4) {
+    const x = (i / 4) % w,
+      y = Math.floor(i / 4 / w);
+    const tone = x < 120 ? 80 : 170;
+    const selected = x >= 20 && x < 220 && y >= 20 && y < 220;
+    base.set([tone, tone, tone, 255], i);
+    const delta = selected ? (x < 120 ? 30 : -30) : 0;
+    patch.set([tone + delta, tone + delta, tone + delta, 255], i);
+    if (selected) mask[i + 3] = 255;
+  }
+  const blend = prepareBlend(base, patch, mask, w);
+  const plain = blend.paint(32, 0, false).slice();
+  const fixed = blend.paint(32, 0, true);
+  for (const x of [56, 180]) {
+    const edge = 4 * (40 * w + x),
+      center = 4 * (120 * w + (x < 120 ? 94 : 146));
+    assert(Math.abs(fixed[edge] - base[edge]) < Math.abs(plain[edge] - base[edge]) / 2);
+    assert.equal(fixed[center], patch[center]);
+  }
+});
+
+test('a selection covering the full photo has no artificial border', () => {
+  const base = new Uint8ClampedArray(40 * 40 * 4);
+  const mask = base.slice().fill(255),
+    patch = base.slice().fill(222);
+  const blend = prepareBlend(base, patch, mask, 40);
+  assert.equal(blend.depth, 0);
+  const out = blend.paint(30, 0, true);
+  assert.equal(out[0], 222);
+  assert.equal(out.at(-1), 0);
 });

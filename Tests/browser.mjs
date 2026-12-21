@@ -173,6 +173,44 @@ try {
   await page.setInputFiles('#file', ref);
   await page.waitForSelector('#role1', { state: 'detached' });
   assert.equal(await page.locator('.reference').count(), 0);
+  // Re-open a previous full-res composite. No provider request is allowed here.
+  const old = disk([229, 61, 46], [230, 225, 211]);
+  const oldFile = { ...ref, name: 'saved.png', buffer: PNG.sync.write(old) };
+  await page.setInputFiles('#previous', oldFile);
+  await page.waitForSelector('#blending');
+  assert(await page.isHidden('#generate'));
+  const slide = async (id, n) =>
+    page.locator('#' + id).evaluate((el, n) => {
+      el.value = n;
+      el.dispatchEvent(new Event('input'));
+    }, n);
+  async function downloadPixels() {
+    const waiting = page.waitForEvent('download');
+    await page.click('#save');
+    return PNG.sync.read(read(await (await waiting).path())).data;
+  }
+  const automatic = await downloadPixels();
+  await page.screenshot({ path: '.build/recovered.png', fullPage: true });
+  const center = 4 * (256 * 512 + 256),
+    edge = center + 109 * 4;
+  assert.equal(automatic[center], old.data[center]);
+  assert.equal(automatic[edge], original.data[edge]);
+  for (let i = 0; i < automatic.length; i += 4)
+    if (original.data.readUInt32BE(i) === old.data.readUInt32BE(i)) {
+      assert.equal(automatic.readUInt32BE(i), original.data.readUInt32BE(i));
+    }
+  await slide('feather', 0);
+  assert((await downloadPixels()).equals(old.data));
+  await slide('inset', 18);
+  assert.equal((await downloadPixels())[center + 100 * 4], original.data[center + 100 * 4]);
+  await page.click('#autoBlend');
+  assert((await downloadPixels()).equals(automatic));
+  await page.click('#clear');
+  await page.setInputFiles('#previous', ref);
+  await page.getByText('No differences found.', { exact: false }).waitFor();
+  assert.equal(calls, 2);
+  assert.equal(googleCalls, 1);
+  console.log('Saved edit restored and reblended without a generation.');
   console.log('Role-only generation, stable labels, resize and new-photo reset passed');
 } finally {
   await browser.close();

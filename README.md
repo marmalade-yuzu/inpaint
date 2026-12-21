@@ -4,6 +4,12 @@ A single-purpose local photo editor. Open Inpaint from your Mac’s Applications
 
 Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
 
+## Blend the edges
+
+After generation, **Blend edges** appears above the reference list. **Feather** fades from the original into the edit over the chosen number of original-image pixels. **Inset** pulls the edit inward, restoring original hair, skin or fabric along the edge. **Match surrounding color** also compensates for local color differences near the seam. These controls work inside the mask. **Auto** resets the sliders, with a wider default for face edits. Use zero for both sliders and turn off color matching to see the hard cut. All adjustments start from the same unblended pixels and run in the browser without another generation.
+
+To fix an older edit, save the PNG first. Open the same unedited original in a fresh tab and select **Blend saved PNG…** under the brush controls. Choose the same-size PNG exported from Inpaint. The editor infers the region from differing pixels, so use the same browser and avoid resizing, re-encoding or other edits. Check the preview and save a new PNG. Recovery cannot reconstruct the original brush strokes or the unmasked AI output.
+
 ## Choose a provider
 
 Select **Provider** above **Generate edit**. Inpaint remembers your selection in this tab. Changing providers checks the selected sign-in and keeps the mask, references and prompt. An error never sends the edit to another service.
