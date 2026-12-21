@@ -2,6 +2,7 @@
 // or run an account check against the user's profile.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, copyFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -71,7 +72,7 @@ test(
         );
       }
     }
-    function verifyPowerShell(expected, bundled = false) {
+    function verifyPowerShell(expected) {
       const powershell = join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
       for (const check of [false, true]) {
         const result = spawnSync(
@@ -83,7 +84,8 @@ test(
         const output = result.stdout.trim().toLowerCase();
         const [node, args] = output.split('|');
         assert.equal(args, check ? '' : '--open');
-        if (bundled) assert.equal(node, expected.toLowerCase());
+        // PowerShell expands Windows short names such as RUNNER~1.
+        if (expected) assert.equal(realpathSync.native(node), realpathSync.native(expected));
         else assert(node.endsWith('node.exe'));
       }
     }
@@ -97,6 +99,6 @@ test(
     await mkdir(dirname(portable));
     await copyFile(process.execPath, portable);
     verify(portable);
-    verifyPowerShell(portable, true);
+    verifyPowerShell(portable);
   },
 );
