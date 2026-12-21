@@ -1,0 +1,85 @@
+// Exercise the shipped .cmd launcher from a folder containing spaces. Use
+// a private dummy profile and npm-style Codex fixture, never a real login.
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { resolve, join } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+
+const cwd = resolve('.build/portable check/Inpaint');
+const profile = resolve('.build/Windows User');
+const npm = join(profile, 'AppData', 'Roaming', 'npm');
+const bin = join(npm, 'node_modules', '@openai', 'codex', 'bin');
+await mkdir(bin, { recursive: true });
+await writeFile(
+  join(bin, 'codex.js'),
+  `
+const fs = require('node:fs');
+const path = require('node:path');
+const reply = obj => console.log(JSON.stringify(obj));
+require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+  const {id,params} = JSON.parse(line);
+  if(id===1) reply({id,result:{}});
+  if(id===2) reply({id,result:{account:{type:'chatgpt'}}});
+  if(id===3) reply({id,result:{thread:{id:'test-thread'}}});
+  if(id===4) {
+    const dir=path.join(require('node:os').homedir(),'.codex','generated_images');
+    fs.mkdirSync(dir,{recursive:true});
+    const savedPath=path.join(dir,'result.png');
+    fs.copyFileSync(params.input[1].path,savedPath);
+    reply({id,result:{turn:{id:'test-turn'}}});
+    reply({method:'item/completed',params:{threadId:'test-thread',turnId:'test-turn',item:{type:'imageGeneration',savedPath}}});
+  }
+});
+`,
+);
+const env = {
+  ...process.env,
+  USERPROFILE: profile,
+  APPDATA: join(profile, 'AppData', 'Roaming'),
+  LOCALAPPDATA: join(profile, 'AppData', 'Local'),
+};
+for (const key of Object.keys(env)) if (key.toLowerCase() === 'path') delete env[key];
+env.PATH = join(process.env.SystemRoot, 'System32');
+const child = spawn(process.env.ComSpec, ['/d', '/c', 'call "Start Inpaint.cmd"'], {
+  cwd,
+  env,
+  windowsVerbatimArguments: true,
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+try {
+  const lines = createInterface({ input: child.stdout });
+  const timeout = setTimeout(() => child.kill(), 30000);
+  let url;
+  for await (const line of lines) {
+    if (line.startsWith('http://127.0.0.1:')) {
+      url = new URL(line);
+      break;
+    }
+  }
+  clearTimeout(timeout);
+  assert(url, 'The launcher did not print a local URL');
+  const headers = {
+    authorization: 'Bearer ' + url.hash.slice(1),
+    'Content-Type': 'application/json',
+  };
+  const get = (path) => fetch(url.origin + path, { headers, signal: AbortSignal.timeout(15000) });
+  assert.match(await (await get('/')).text(), /Inpaint/);
+  assert.equal((await get('/ready?provider=openai')).status, 200);
+  const photo =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const res = await fetch(url.origin + '/edit', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ photo, mask: photo, prompt: 'smoke test' }),
+    signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(res.status, 200);
+  assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), photo);
+  console.log(
+    'Windows launcher, bundled Node, local editor, mock Codex and PNG round trip passed.',
+  );
+} finally {
+  if (child.exitCode === null && !child.signalCode)
+    execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F']);
+}

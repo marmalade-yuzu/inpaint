@@ -1,6 +1,8 @@
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
 import { pngHeader, roles } from './images.mjs';
@@ -64,6 +66,7 @@ export async function start(backend = openai, config = {}, googleBackend = googl
   const authorize = accessPolicy(config, token);
   const handle = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (config.tailHost) res.setHeader('X-Inpaint-Sharing', 'enabled');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
       'Content-Security-Policy',
@@ -189,7 +192,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     undefined,
     process.argv.includes('--launcher') ? await networkSettings() : {},
   );
+  if (!process.argv.includes('--launcher')) {
+    console.log('Inpaint is running. Keep this window open and press Ctrl+C to stop.');
+    console.log('Private editor link (do not share)');
+  }
   console.log(app.url);
+  if (process.argv.includes('--open')) {
+    const [command, ...args] =
+      process.platform === 'win32'
+        ? [join(process.env.SystemRoot, 'System32', 'rundll32.exe'), 'url.dll,FileProtocolHandler']
+        : [process.platform === 'darwin' ? 'open' : 'xdg-open'];
+    const browser = spawn(command, [...args, app.url], { stdio: 'ignore', windowsHide: true });
+    browser.on('error', () => console.log('Open the link above in your browser.'));
+    browser.unref();
+  }
   process.once('SIGINT', app.close);
   process.once('SIGTERM', app.close);
   if (process.argv.includes('--launcher')) {

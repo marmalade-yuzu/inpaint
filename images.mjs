@@ -1,26 +1,8 @@
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const pngHeader = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-export function clientEnv() {
-  const home = homedir();
-  return {
-    HOME: home,
-    USER: process.env.USER,
-    TMPDIR: tmpdir(),
-    LANG: 'en_US.UTF-8',
-    PATH: [
-      home + '/.local/bin',
-      '/opt/homebrew/bin',
-      '/usr/local/bin',
-      '/usr/bin',
-      '/bin',
-      '/usr/sbin',
-      '/sbin',
-    ].join(':'),
-  };
-}
 
 export const roles = {
   general: 'Use as visual guidance for the requested change.',

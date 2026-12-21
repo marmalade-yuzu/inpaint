@@ -1,6 +1,29 @@
 # Inpaint
 
-A single-purpose local photo editor. Open Inpaint from your Mac’s Applications folder, choose a photo, paint the area in coral and describe what should appear there. Select **Generate edit** and compare **Before** and **After**. **Save PNG** downloads the edited version at the original dimensions. **Keep as layer & paint again** adds the edit to the layer stack and starts a new mask. **Discard** goes back to the mask. Closing or refreshing the tab loses unsaved work.
+Paint a mask, edit with your own ChatGPT or Google account and blend the result in your browser. Inpaint runs a small server on your computer. You can use it without Git, an API key or a shared server.
+
+## Windows quick start
+
+1. [Download Inpaint for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) and choose **Extract All**. The release includes Node.js and its license. The GitHub source ZIP requires a separate Node.js installation.
+2. Install **one** of the following command-line tools on the same PC and sign in with your own account. Use the native Windows installer for the tool you choose. A browser or desktop app login alone may not sign in the CLI.
+   - For [OpenAI Codex CLI](https://developers.openai.com/codex/cli/), run `codex login` in PowerShell and choose ChatGPT. Check with `codex login status`.
+   - For [Google Antigravity CLI](https://antigravity.google/docs/getting-started/), run `agy login` in PowerShell. Check with `agy usage --json`.
+3. Open the extracted folder and double-click **Start Inpaint.cmd**. Leave the terminal open. If the browser stays closed, copy the full private link printed in the terminal into your browser. Keep that link to yourself.
+4. Select the matching **Provider** above **Generate edit**. OpenAI is selected on first launch. If you only installed Antigravity, switch to Google. Restart Inpaint if you just installed a CLI and it cannot find it.
+
+Press Ctrl+C in the terminal to stop. This launcher listens on this computer only. Each friend runs their own copy. The project owner’s computer can be offline.
+
+## macOS, Linux and source downloads
+
+Install [Node.js 24](https://nodejs.org/en/download) and one of the CLIs above for your OS. Download and extract the [source ZIP](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip), open a terminal in the folder containing `server.mjs`, and run `node server.mjs --open`. No npm install is needed to run Inpaint. See below for the optional macOS app.
+
+## Before generating
+
+This is an independent editor. Image generation depends on your account, provider limits and compatible CLI versions. Provider updates can change support. Inpaint sends your selected crop, mask, prompt and any references through the chosen CLI. A large selection can include the entire photo. The provider may retain files and logs. You can edit masks, adjust edges and export locally. Only generation requests an AI edit.
+
+## Edit a photo
+
+Choose a photo, paint the area in coral and describe what should appear there. Select **Generate edit** and compare **Before** and **After**. **Save PNG** downloads the edited version at the original dimensions. **Keep as layer & paint again** adds the edit to the layer stack and starts a new mask. **Discard** goes back to the mask. Closing or refreshing the tab loses unsaved work.
 
 Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
 
@@ -23,7 +46,7 @@ To fix an older edit, save the PNG first. Open the same unedited original in a f
 Select **Provider** above **Generate edit**. Inpaint remembers your selection in this tab. Changing providers checks the selected sign-in and keeps the mask, references and prompt. An error never sends the edit to another service.
 
 - **OpenAI · GPT Image** is the default. It requires Codex signed in with ChatGPT.
-- **Google · Antigravity** uses the Mac’s signed-in Antigravity CLI. Check the account with `agy usage --json`. If needed, run `agy login` on the Mac. Google chooses the built-in image model. Inpaint cannot pin or verify its version. The Google helper runs in a temporary workspace with terminal, MCP and URL operations denied. Antigravity may retain the conversation and image artifacts.
+- **Google · Antigravity** uses the signed-in Antigravity CLI on your computer. Check the account with `agy usage --json`. If needed, run `agy login` on the Mac. Google chooses the built-in image model. Inpaint cannot pin or verify its version. The Google helper runs in a temporary workspace with terminal, MCP and URL operations denied. Antigravity may retain the conversation and image artifacts.
 
 Both options use the same selection, reference controls and local PNG export. Selecting a provider checks availability without submitting photos. **Generate edit** sends the crop, mask, attached reference frames and instructions to that provider. Anyone authorized to use the editor can use either connected account. Review paired devices before sharing access.
 
@@ -50,7 +73,9 @@ Requires modern Node.js (tested on 24), a current browser, and a signed-in Codex
 
 Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Run `node Tests/layers.mjs` to verify layer editing with two overlapping synthetic patches. Optionally pass an existing blue-circle PNG, Google result JPEG and reference PNG as the three arguments to replay edits without another request.
 
-## Open from another device
+To build the Windows release from source, run `python scripts/windows-zip.py` with Python 3. The script checks the official Node.js archive checksum, includes only the runtime, license and listed editor files, and writes the ZIP under `.build/dist`. The Windows CI test starts this package with a mock Codex client. It does not exercise live accounts.
+
+## Open from another device with the optional macOS launcher
 
 Keep Inpaint open on the Mac. Open **Devices** in the Mac launcher’s browser tab to see the current URLs.
 

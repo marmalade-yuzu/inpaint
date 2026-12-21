@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFile, realpath, lstat } from 'node:fs/promises';
-import { clientEnv, directions, withImages, pngHeader } from './images.mjs';
+import { client } from './clients.mjs';
+import { directions, withImages, pngHeader } from './images.mjs';
 
 const run = promisify(execFile);
 const settings = {
@@ -12,18 +13,23 @@ const settings = {
 };
 
 export async function check() {
+  const { file, args, env } = client('agy');
   try {
-    const { stdout } = await run('agy', ['usage', '--json'], {
+    const { stdout } = await run(file, [...args, 'usage', '--json'], {
       cwd: tmpdir(),
-      env: clientEnv(),
+      env,
+      windowsHide: true,
       timeout: 30000,
     });
     const reply = JSON.parse(stdout);
     if (reply.status !== 'SUCCESS' || reply.command?.name !== 'usage') throw Error('No account');
     return true;
   } catch (e) {
-    if (e.code === 'ENOENT') throw Error('Install the Antigravity CLI on the Mac to use Google.');
-    throw Error('Could not verify Antigravity. Check the connection and run agy login on the Mac.');
+    if (e.code === 'ENOENT')
+      throw Error('Install the Antigravity CLI on this computer to use Google.');
+    throw Error(
+      'Could not verify Antigravity. Check the connection and run agy login on this computer.',
+    );
   }
 }
 
@@ -38,7 +44,9 @@ export function googlePrompt(paths, references, prompt) {
 export async function edit(request) {
   const { references = [], prompt, signal, onProgress = () => {} } = request;
   return withImages(request, async (dir, paths) => {
+    const { file, args: prefix, env } = client('agy');
     const args = [
+      ...prefix,
       '--no-server',
       '--sandbox',
       '--mode',
@@ -56,9 +64,10 @@ export async function edit(request) {
     onProgress('Editing with Google Antigravity');
     let stdout;
     try {
-      ({ stdout } = await run('agy', args, {
+      ({ stdout } = await run(file, args, {
         cwd: dir,
-        env: clientEnv(),
+        env,
+        windowsHide: true,
         signal,
         timeout: 460000,
         maxBuffer: 16 * 1024 * 1024,
@@ -66,9 +75,9 @@ export async function edit(request) {
     } catch (e) {
       if (signal.aborted) throw Error('Stopped.');
       if (e.killed) throw Error('Antigravity timed out. Your original is unchanged.');
-      if (e.code === 'ENOENT') throw Error('Antigravity CLI unavailable on the Mac.');
+      if (e.code === 'ENOENT') throw Error('Antigravity CLI unavailable on this computer.');
       if (!e.stdout)
-        throw Error('Google edit failed. Check Antigravity sign-in and usage on the Mac.');
+        throw Error('Google edit failed. Check Antigravity sign-in and usage on this computer.');
       stdout = e.stdout;
     }
     return readGenerated(stdout);
@@ -110,8 +119,10 @@ export async function readGenerated(
   const trustedRoot = await realpath(root);
   for (const conversation of [id, ...children]) {
     const dir = join(root, conversation);
-    const name = response
-      .split(dir + '/')[1]
+    const normalize = (value) =>
+      process.platform === 'win32' ? value.replaceAll('\\', '/') : value;
+    const name = normalize(response)
+      .split(normalize(dir) + '/')[1]
       ?.match(/^([a-zA-Z0-9_-][a-zA-Z0-9._ -]*?\.(?:png|jpe?g))(?=$|[\s)`"'])/i)?.[1];
     if (!name) continue;
     const path = join(dir, name);

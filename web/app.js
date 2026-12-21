@@ -69,6 +69,7 @@ function message(text = '') {
 }
 async function request(path, options = {}) {
   const res = await fetch(path, { ...options, headers: { ...headers, ...options.headers } });
+  if (local) $('devices').hidden = res.headers.get('X-Inpaint-Sharing') !== 'enabled';
   if (res.status === 401 && !$('pairing').open) {
     $('pairInput').value = '';
     $('pairing').showModal();
@@ -117,7 +118,6 @@ provider.onchange = () => {
   connect();
 };
 $('account').onclick = connect;
-$('devices').hidden = !local;
 $('devices').onclick = async () => {
   try {
     const { code, tail, lan } = await (await request('/devices', { method: 'POST' })).json();

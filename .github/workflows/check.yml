@@ -1,0 +1,28 @@
+name: Server checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test "Tests/*.test.mjs"
+      - name: Build and launch the portable Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python scripts/windows-zip.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive .build/dist/Inpaint-Windows-x64.zip '.build/portable check'
+          node Tests/windows-smoke.mjs

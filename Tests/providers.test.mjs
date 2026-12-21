@@ -109,7 +109,13 @@ test('Antigravity reads PNG or JPEG output only from the matching conversation',
   await assert.rejects(read(alternative));
   assert.deepEqual(await read(alternative, true), pngHeader);
   const link = join(dir, 'link.png');
-  await symlink(alternative, link);
-  await assert.rejects(read(link));
+  if (process.platform === 'win32') assert.deepEqual(await read(out.replaceAll('\\', '/')), jpeg);
+  try {
+    await symlink(alternative, link);
+    await assert.rejects(read(link));
+  } catch (e) {
+    if (process.platform !== 'win32' || e.code !== 'EPERM') throw e;
+    t.diagnostic('Symlink test requires Windows Developer Mode or symlink privileges.');
+  }
   await assert.rejects(read(dir + '/../' + child + '/patch.png'));
 });
