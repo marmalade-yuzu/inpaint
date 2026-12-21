@@ -1,0 +1,493 @@
+import { cropBounds, composite } from './pixels.js';
+
+const $ = (id) => document.getElementById(id);
+const icons = {
+  brush: 'M10 13L20 3a1.5 1.5 0 0 1 2 2L12 16M4 16q3-6 8 0 1 6-10 5 2-2 2-5Z',
+  eraser: 'M3 12 13 2l9 9-10 10H8l-5-5q-2-2 0-4ZM8 8l9 9M11 21h11',
+  undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12',
+  redo: 'm15 4 6 6-6 6m6-6H10a6 6 0 0 0 0 12',
+  folder: 'M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
+  download: 'M12 2v13M7 10l5 5 5-5M3 16v4q0 1 2 1h14q2 0 2-1v-4',
+  spark: 'M10 4q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 1v6m-3-3h6',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  arrow: 'M3 12h18m-6-6 6 6-6 6',
+};
+for (const el of document.querySelectorAll('[data-icon]')) {
+  el.innerHTML =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+    icons[el.dataset.icon] +
+    '"/></svg>';
+}
+const headers = { authorization: 'Bearer ' + location.hash.slice(1) };
+const screen = $('screen'),
+  stage = $('stage'),
+  ctx = screen.getContext('2d');
+const base = canvas(1, 1),
+  mask = canvas(1, 1);
+const maskCtx = mask.getContext('2d', { willReadFrequently: true });
+let ready = false,
+  loaded = false,
+  erase = false,
+  stroke = null,
+  pan = null,
+  space = false,
+  pointer = null;
+let latest = null;
+let edits = [],
+  future = [],
+  result = null,
+  showBefore = false,
+  job = null,
+  baseSaved = false,
+  dirty = false,
+  name = '',
+  saved = false;
+let zoom = 1,
+  scale = 1,
+  ox = 0,
+  oy = 0,
+  cx = 0,
+  cy = 0,
+  hasMask = false;
+
+function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+function message(text = '') {
+  $('error').textContent = text;
+  $('error').hidden = !text;
+}
+async function request(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { ...headers, ...options.headers } });
+  if (!res.ok) throw Error(await res.text());
+  return res;
+}
+async function connect() {
+  $('account').disabled = true;
+  try {
+    await request('/ready');
+    ready = true;
+    message();
+  } catch (e) {
+    ready = false;
+    message(e.message);
+  }
+  $('account').className = ready ? 'good' : 'bad';
+  $('account').lastElementChild.textContent = ready ? 'ChatGPT connected' : 'Reconnect';
+  $('account').disabled = false;
+  controls();
+}
+$('account').onclick = connect;
+function controls() {
+  const busy = !!job,
+    locked = busy || !!result;
+  $('open').disabled = busy;
+  $('save').disabled = busy || !(result || dirty);
+  $('generate').disabled = !ready || busy || !hasMask || !$('prompt').value.trim();
+  $('action').textContent = result ? 'Generate again' : 'Generate edit';
+  $('undo').disabled = locked || !edits.length;
+  $('redo').disabled = locked || !future.length;
+  $('clear').disabled = busy || !hasMask;
+  $('clear').textContent = result ? 'Discard' : 'Clear';
+  $('tone').hidden = $('apply').hidden = $('views').hidden = !result;
+  $('apply').disabled = $('match').disabled = busy;
+  if (!result) latest = null;
+  $('loading').hidden = !busy;
+  $('before').classList.toggle('selected', showBefore);
+  $('after').classList.toggle('selected', !showBefore);
+  for (const id of ['size', 'brush', 'eraser']) $(id).disabled = locked;
+  $('prompt').disabled = busy;
+  screen.style.cursor = space || locked ? 'grab' : 'crosshair';
+}
+function render() {
+  if (!loaded) return;
+  const w = stage.clientWidth,
+    h = stage.clientHeight,
+    dpr = devicePixelRatio;
+  if (screen.width !== Math.round(w * dpr) || screen.height !== Math.round(h * dpr)) {
+    screen.width = Math.round(w * dpr);
+    screen.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  scale = zoom * Math.min((w - 30) / base.width, (h - 30) / base.height);
+  const W = base.width * scale,
+    H = base.height * scale;
+  const clamp = (v, limit) => Math.min(Math.max(0, limit), Math.max(-Math.max(0, limit), v));
+  cx = clamp(cx, (W - w) / 2 + 20);
+  cy = clamp(cy, (H - h) / 2 + 20);
+  ox = (w - W) / 2 + cx;
+  oy = (h - H) / 2 + cy;
+  ctx.imageSmoothingEnabled = scale < 3;
+  ctx.drawImage(result && !showBefore ? result : base, ox, oy, W, H);
+  if (!result) {
+    ctx.globalAlpha = 0.54;
+    ctx.drawImage(mask, ox, oy, W, H);
+    ctx.globalAlpha = 1;
+    if (pointer && !space && !job) {
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, (Number($('size').value) * scale) / 2, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#17171799';
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = erase ? '#fff' : '#ff9379';
+      ctx.stroke();
+    }
+  }
+  $('fit').textContent = zoom === 1 ? 'Fit' : Math.round(scale * 100) + '%';
+}
+new ResizeObserver(render).observe(stage);
+function magnify(f, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
+  const next = Math.max(1, Math.min(50, zoom * f));
+  cx = ((cx + stage.clientWidth / 2 - x) * next) / zoom + x - stage.clientWidth / 2;
+  cy = ((cy + stage.clientHeight / 2 - y) * next) / zoom + y - stage.clientHeight / 2;
+  zoom = next;
+  if (zoom === 1) cx = cy = 0;
+  render();
+}
+$('plus').onclick = () => magnify(1.35);
+$('minus').onclick = () => magnify(1 / 1.35);
+$('fit').onclick = () => magnify(1 / zoom);
+screen.onwheel = (e) => {
+  e.preventDefault();
+  magnify(Math.exp(-e.deltaY * (e.ctrlKey ? 0.02 : 0.002)), e.offsetX, e.offsetY);
+};
+function tool(b) {
+  if (job || result) return;
+  erase = b;
+  for (const id of ['brush', 'eraser']) {
+    const on = erase === (id === 'eraser');
+    $(id).classList.toggle('selected', on);
+    $(id).setAttribute('aria-pressed', String(on));
+  }
+  render();
+}
+$('brush').onclick = () => tool(false);
+$('eraser').onclick = () => tool(true);
+$('size').oninput = () => {
+  $('px').textContent = $('size').value + ' px';
+  render();
+};
+
+function paint(s, i) {
+  const [x, y] = s.points[i];
+  maskCtx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+  maskCtx.fillStyle = maskCtx.strokeStyle = '#ff4337';
+  maskCtx.lineWidth = s.size;
+  maskCtx.lineCap = 'round';
+  maskCtx.beginPath();
+  if (i) {
+    maskCtx.moveTo(...s.points[i - 1]);
+    maskCtx.lineTo(x, y);
+    maskCtx.stroke();
+  } else {
+    maskCtx.arc(x, y, s.size / 2, 0, Math.PI * 2);
+    maskCtx.fill();
+  }
+}
+function replay() {
+  maskCtx.clearRect(0, 0, mask.width, mask.height);
+  for (const s of edits) for (let i = 0; i < s.points.length; i++) paint(s, i);
+  hasMask = edits.some((s) => !s.erase);
+  render();
+  controls();
+}
+function addPoint(e) {
+  stroke.points.push([(e.offsetX - ox) / scale, (e.offsetY - oy) / scale]);
+  paint(stroke, stroke.points.length - 1);
+}
+screen.onpointerdown = (e) => {
+  if (stroke || pan || e.button > 1) return;
+  screen.setPointerCapture(e.pointerId);
+  if (space || e.button === 1 || job || result) {
+    pan = { x: e.clientX - cx, y: e.clientY - cy, id: e.pointerId };
+    return;
+  }
+  stroke = { size: Number($('size').value), erase, points: [], id: e.pointerId };
+  addPoint(e);
+  render();
+};
+screen.onpointermove = (e) => {
+  pointer = { x: e.offsetX, y: e.offsetY };
+  if (pan?.id === e.pointerId) {
+    cx = e.clientX - pan.x;
+    cy = e.clientY - pan.y;
+  }
+  if (stroke?.id === e.pointerId) addPoint(e);
+  render();
+};
+screen.onlostpointercapture = (e) => {
+  if (stroke?.id === e.pointerId) {
+    edits.push(stroke);
+    stroke = null;
+    future = [];
+    hasMask = edits.some((s) => !s.erase);
+  }
+  if (pan?.id === e.pointerId) pan = null;
+  render();
+  controls();
+};
+screen.onpointerleave = () => {
+  pointer = null;
+  render();
+};
+$('undo').onclick = () => {
+  future.push(edits.pop());
+  replay();
+};
+$('redo').onclick = () => {
+  edits.push(future.pop());
+  replay();
+};
+$('clear').onclick = () => {
+  if (result) {
+    result = null;
+    showBefore = false;
+  } else {
+    edits = [];
+    future = [];
+  }
+  message();
+  replay();
+};
+$('before').onclick = () => {
+  showBefore = true;
+  controls();
+  render();
+};
+$('after').onclick = () => {
+  showBefore = false;
+  controls();
+  render();
+};
+$('apply').onclick = () => {
+  base.getContext('2d').drawImage(result, 0, 0);
+  result = null;
+  dirty = true;
+  baseSaved = saved;
+  edits = [];
+  future = [];
+  showBefore = false;
+  $('prompt').value = '';
+  tool(false);
+  replay();
+};
+$('prompt').oninput = controls;
+function unsaved() {
+  return result ? !saved : dirty && !baseSaved;
+}
+window.onbeforeunload = (e) => {
+  if (unsaved() || job) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+};
+async function openPhoto(file) {
+  if (!file || job) return;
+  if (unsaved() && !confirm('Open another photo and discard unsaved edits?')) return;
+  try {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+      throw Error('Choose a JPEG, PNG or WebP photo.');
+    const photo = await createImageBitmap(file);
+    const { width: w, height: h } = photo;
+    if (w * h > 64e6 || Math.max(w, h) > 16384)
+      throw Error('This photo is too large for the editor. Try a smaller copy.');
+    for (const c of [base, mask]) {
+      c.width = w;
+      c.height = h;
+    }
+    base.getContext('2d').drawImage(photo, 0, 0);
+    photo.close();
+    name = file.name.replace(/\.[^.]+$/, '');
+    $('empty').hidden = true;
+    screen.hidden = $('zoom').hidden = false;
+    stage.classList.add('loaded');
+    $('filename').textContent = file.name + '  ·  ' + w + ' × ' + h;
+    $('size').max = Math.max(100, Math.round(Math.max(w, h) * 0.6));
+    $('size').value = Math.max(3, Math.round(Math.max(w, h) / 22));
+    $('size').oninput();
+    loaded = true;
+    zoom = 1;
+    cx = cy = 0;
+    edits = [];
+    future = [];
+    dirty = baseSaved = saved = showBefore = false;
+    result = null;
+    $('prompt').value = '';
+    message();
+    tool(false);
+    replay();
+  } catch (e) {
+    message(e.message);
+  }
+}
+$('choose').onclick = $('open').onclick = () => $('file').click();
+$('file').onchange = (e) => {
+  openPhoto(e.target.files[0]);
+  e.target.value = '';
+};
+window.ondragover = (e) => {
+  e.preventDefault();
+  stage.classList.add('over');
+};
+window.ondragleave = (e) => {
+  if (!e.relatedTarget) stage.classList.remove('over');
+};
+window.ondrop = (e) => {
+  e.preventDefault();
+  stage.classList.remove('over');
+  openPhoto(e.dataTransfer.files[0]);
+};
+
+function crop(c, { x, y, w, h }) {
+  const k = Math.min(1, 2048 / Math.max(w, h));
+  const out = canvas(Math.round(w * k), Math.round(h * k));
+  const g = out.getContext('2d');
+  if (c === mask) {
+    g.fillStyle = 'black';
+    g.fillRect(0, 0, out.width, out.height);
+  }
+  g.drawImage(c, x, y, w, h, 0, 0, out.width, out.height);
+  if (c === mask) {
+    const data = g.getImageData(0, 0, out.width, out.height);
+    for (let i = 0; i < data.data.length; i += 4) {
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = data.data[i] >= 128 ? 255 : 0;
+    }
+    g.putImageData(data, 0, 0);
+  }
+  return out.toDataURL('image/png').split(',')[1];
+}
+async function merge(blob, box) {
+  const { x, y, w, h } = box;
+  const patch = await createImageBitmap(blob);
+  const out = canvas(base.width, base.height);
+  const g = out.getContext('2d', { willReadFrequently: true });
+  g.drawImage(base, 0, 0);
+  const initial = g.getImageData(x, y, w, h);
+  g.drawImage(patch, x, y, w, h);
+  patch.close();
+  const clipped = composite(
+    initial.data,
+    g.getImageData(x, y, w, h).data,
+    maskCtx.getImageData(x, y, w, h).data,
+    $('match').checked,
+  );
+  g.putImageData(new ImageData(clipped, w, h), x, y);
+  return out;
+}
+$('generate').onclick = async () => {
+  const box = cropBounds(
+    maskCtx.getImageData(0, 0, mask.width, mask.height).data,
+    mask.width,
+    mask.height,
+  );
+  if (!box) {
+    message('Paint over the part you want to change first.');
+    return;
+  }
+  message();
+  job = new AbortController();
+  const { signal } = job;
+  $('progress').textContent = 'Preparing the crop';
+  controls();
+  render();
+  const timer = setInterval(async () => {
+    try {
+      const text = await (await request('/status', { signal })).text();
+      if (text) $('progress').textContent = text;
+    } catch {}
+  }, 1600);
+  try {
+    const res = await request('/edit', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        photo: crop(base, box),
+        mask: crop(mask, box),
+        prompt: $('prompt').value,
+      }),
+    });
+    const blob = await res.blob();
+    const merged = await merge(blob, box);
+    if (!signal.aborted) {
+      latest = { blob, box };
+      result = merged;
+      showBefore = saved = false;
+    }
+  } catch (e) {
+    if (!signal.aborted) message(e.message);
+  } finally {
+    clearInterval(timer);
+    job = null;
+    controls();
+    render();
+  }
+};
+$('match').onchange = async () => {
+  const current = latest;
+  if (!current || job) return;
+  const merged = await merge(current.blob, current.box);
+  if (current === latest) {
+    result = merged;
+    showBefore = saved = false;
+    controls();
+    render();
+  }
+};
+$('cancel').onclick = () => job?.abort();
+$('save').onclick = () => {
+  (result || base).toBlob((blob) => {
+    if (!blob) return message('Could not export this photo.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + '-inpaint.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    if (result) saved = true;
+    else baseSaved = true;
+  }, 'image/png');
+};
+window.onkeydown = (e) => {
+  if (e.target.tagName === 'TEXTAREA') {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();
+    return;
+  }
+  if (e.metaKey || e.ctrlKey) {
+    if (e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      $(e.shiftKey ? 'redo' : 'undo').click();
+    }
+    return;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    space = true;
+    controls();
+    render();
+  }
+  if (e.key === 'b' || e.key === 'e') tool(e.key === 'e');
+  if (e.key === '[' || e.key === ']') {
+    $('size').value =
+      Number($('size').value) + (e.key === ']' ? 1 : -1) * Math.ceil(Number($('size').value) * 0.1);
+    $('size').oninput();
+  }
+};
+window.onkeyup = (e) => {
+  if (e.code === 'Space') {
+    space = false;
+    controls();
+    render();
+  }
+};
+window.onblur = () => {
+  space = false;
+  controls();
+};
+controls();
+connect();
