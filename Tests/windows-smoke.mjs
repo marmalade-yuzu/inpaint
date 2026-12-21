@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { providerPaths } from '../provider-paths.mjs';
+import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
 import { mkdir, writeFile, copyFile, unlink, mkdtemp } from 'node:fs/promises';
@@ -160,6 +161,12 @@ try {
   assert.equal(legacy.headers.get('X-Inpaint-Check'), 'models');
   await edit('google');
   console.log('Antigravity without usage and --no-server passed.');
+  const tab = await get('/session');
+  assert.equal(tab.status, 200);
+  const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
+  await tab.body.cancel();
+  assert.equal((await exited)[0], 0);
+  console.log('The Windows script launcher quit after the editor disconnected.');
 } finally {
   if (child.exitCode === null && !child.signalCode)
     spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'inherit' });

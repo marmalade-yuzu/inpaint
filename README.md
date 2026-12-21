@@ -12,14 +12,14 @@ Paint an area to edit just that part of a photo. Leave the mask empty to edit th
 2. Download **Inpaint.exe** above and double-click it. It includes Node.js. You don’t need Git, PowerShell or an installer. This release is unsigned.
 3. The editor opens in your browser. Keep the small Inpaint window open. Click **Open editor** there if you need the link again.
 4. Under **Provider**, choose OpenAI for Codex or Google for Antigravity. **Desktop** means the desktop helper connected. A working standalone CLI takes priority.
-5. Save your image before clicking **Quit**. The EXE runs from a temporary folder and removes it on normal exit.
+5. **Save before closing the tab.** Five seconds after you close the last editor tab, Inpaint stops the local server, closes its small window and removes its temporary folder. Refreshing the page or keeping another editor tab open keeps the server running. To stop immediately, click **Quit** or **×** in the small Inpaint window.
 
 Some desktop versions do not include a compatible helper. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
 
 ### Other Windows options
 
-- **Windows ZIP** includes Node.js and both manuals. Extract the whole folder. Double-click **Start Inpaint.cmd** to start the server or **Check providers.cmd** to check connections. Keep the terminal open while editing. Press **Ctrl+C** to stop.
-- **Git checkout** needs [Node.js 24](https://nodejs.org/en/download). Run `git pull` in the Inpaint folder to update. In PowerShell, run `& ".\Start Inpaint.ps1"` or `& ".\Start Inpaint.ps1" -CheckProviders`. If scripts are restricted, run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs` directly. No policy changes are needed.
+- **Windows ZIP** includes Node.js and both manuals. Extract the whole folder. Double-click **Start Inpaint.cmd** to start the server or **Check providers.cmd** to check connections. Keep the terminal open while editing. The server stops 5 seconds after the last editor tab closes. Press **Ctrl+C** to stop immediately.
+- **Git checkout** needs [Node.js 24](https://nodejs.org/en/download). Run `git pull` in the Inpaint folder to update. In PowerShell, run `& ".\Start Inpaint.ps1"` or `& ".\Start Inpaint.ps1" -CheckProviders`. If scripts are restricted, run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs` directly. No policy changes are needed. On Windows, both launch scripts and `--open` quit automatically. To keep the server running between visits, run `node server.mjs` without `--open` and open the printed link.
 
 ## Set up a CLI on Mac, Linux or Windows
 
@@ -153,5 +153,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

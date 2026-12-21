@@ -12,14 +12,14 @@
 2. 下载上面的 **Inpaint.exe**，双击打开。文件内含 Node.js，无需安装，也不需要 Git 或 PowerShell。此版本没有代码签名。
 3. 编辑器会在浏览器中打开。编辑时请保持 Inpaint 小窗口打开。需要重新打开网页时，点 **打开编辑器**。
 4. 在 **服务商** 中选择 OpenAI（Codex）或 Google（Antigravity）。看到 **桌面版** 表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
-5. 先保存图片，再点 **退出**。程序会在临时文件夹中运行，正常退出时会清理该文件夹。
+5. **关闭标签页前请先保存图片。** 关闭最后一个编辑器标签页 5 秒后，Inpaint 会停止本机服务、关闭小窗口并清理临时文件夹。刷新页面或保留另一个编辑器标签页时，服务会继续运行。要立即停止，在小窗口中点 **退出** 或 **×**。
 
 部分桌面版本没有可用的辅助程序。如果看到 **重新连接**，请更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
 
 ### 其他 Windows 启动方式
 
-- **Windows 压缩包** 包含 Node.js 和中英文手册。全部解压后双击 **Start Inpaint.cmd** 启动，或双击 **Check providers.cmd** 检查连接。编辑时请保持命令窗口打开，按 **Ctrl+C** 停止。
-- **Git 源码版** 需要安装 [Node.js 24](https://nodejs.org/en/download)。在 Inpaint 文件夹里运行 `git pull` 更新。用 PowerShell 运行 `& ".\Start Inpaint.ps1"` 启动，或运行 `& ".\Start Inpaint.ps1" -CheckProviders` 检查连接。如果系统限制脚本运行，可以直接用 `node .\server.mjs --open` 或 `node .\scripts\check-providers.mjs`，无需修改系统策略。
+- **Windows 压缩包** 包含 Node.js 和中英文手册。全部解压后双击 **Start Inpaint.cmd** 启动，或双击 **Check providers.cmd** 检查连接。编辑时请保持命令窗口打开。关闭最后一个编辑器标签页 5 秒后，服务会自动停止。按 **Ctrl+C** 可立即停止。
+- **Git 源码版** 需要安装 [Node.js 24](https://nodejs.org/en/download)。在 Inpaint 文件夹里运行 `git pull` 更新。用 PowerShell 运行 `& ".\Start Inpaint.ps1"` 启动，或运行 `& ".\Start Inpaint.ps1" -CheckProviders` 检查连接。如果系统限制脚本运行，可以直接用 `node .\server.mjs --open` 或 `node .\scripts\check-providers.mjs`，无需修改系统策略。在 Windows 上，两种启动脚本和 `--open` 都支持自动退出。若想让服务一直运行，请直接运行 `node server.mjs`，不加 `--open`，再打开终端显示的链接。
 
 ## 在 Mac、Linux 或 Windows 上设置 CLI
 
@@ -153,5 +153,5 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

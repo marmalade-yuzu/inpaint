@@ -95,7 +95,7 @@ export function windowsDesktopCommands(name, env, fs = { readdirSync, statSync }
 
 // The Microsoft Store package can also run directly from its resources.
 // Ask Windows for the current install location only when other probes fail.
-async function storeCodex(env) {
+async function storeCodex(env, signal) {
   if (!env.SystemRoot || !win32.isAbsolute(env.SystemRoot)) return;
   const ps = win32.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   try {
@@ -107,7 +107,7 @@ async function storeCodex(env) {
         '-Command',
         '[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1).InstallLocation',
       ],
-      { env, cwd: tmpdir(), windowsHide: true, timeout: 8000 },
+      { env, cwd: tmpdir(), windowsHide: true, timeout: 8000, signal },
     );
     const root = stdout.trim();
     if (!win32.isAbsolute(root)) return;
@@ -118,7 +118,7 @@ async function storeCodex(env) {
   }
 }
 
-async function* installedClients(name) {
+async function* installedClients(name, signal) {
   const env = clientEnv();
   const custom = paths.resolve(name);
   if (custom) {
@@ -146,7 +146,7 @@ async function* installedClients(name) {
     yield { file, args, env, desktop: false };
   for (const helper of helpers) yield { file: helper, args: [], env, desktop: true };
   if (name === 'codex') {
-    const packaged = await storeCodex(env);
+    const packaged = await storeCodex(env, signal);
     if (packaged && packaged.toLowerCase() !== file?.toLowerCase())
       yield { file: packaged, args: [], env, desktop: true };
   }
@@ -156,13 +156,15 @@ async function* installedClients(name) {
 // checked helper. Never retry a generation with a second executable.
 export function providerClient(name, probe, discover = installedClients) {
   let selected, checking;
-  async function find() {
+  async function find(signal) {
     let firstError;
-    for await (const candidate of discover(name)) {
+    for await (const candidate of discover(name, signal)) {
+      signal?.throwIfAborted();
       try {
-        const capabilities = await probe(candidate);
+        const capabilities = await probe({ ...candidate, signal });
         return { ...candidate, ...capabilities };
       } catch (error) {
+        signal?.throwIfAborted();
         firstError ??= error;
       }
     }
@@ -173,10 +175,10 @@ export function providerClient(name, probe, discover = installedClients) {
         : 'Open Antigravity and sign in, then reconnect. If it still fails, install Antigravity CLI.',
     );
   }
-  function refresh() {
+  function refresh(signal) {
     if (!checking) {
       selected = undefined;
-      checking = find()
+      checking = find(signal)
         .then((helper) => (selected = helper))
         .finally(() => {
           checking = undefined;
@@ -185,8 +187,8 @@ export function providerClient(name, probe, discover = installedClients) {
     return checking;
   }
   return {
-    async check() {
-      const { desktop, modelsOnly } = await refresh();
+    async check(signal) {
+      const { desktop, modelsOnly } = await refresh(signal);
       return { desktop: !!desktop, modelsOnly: !!modelsOnly };
     },
     currentPath() {
@@ -195,8 +197,8 @@ export function providerClient(name, probe, discover = installedClients) {
     invalidate() {
       selected = undefined;
     },
-    forEdit() {
-      return selected ?? refresh();
+    forEdit(signal) {
+      return selected ?? refresh(signal);
     },
   };
 }

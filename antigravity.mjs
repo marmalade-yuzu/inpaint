@@ -17,12 +17,13 @@ export const { check, currentPath, invalidate } = agy;
 
 // Older releases predate both the usage command and the shared server.
 // Check capabilities before sending any photo or starting a generation.
-export async function probe({ file, args, env, desktop }, execute = run) {
+export async function probe({ file, args, env, desktop, signal }, execute = run) {
   const command = (argv, timeout) =>
     execute(file, [...args, ...argv], {
       cwd: tmpdir(),
       env,
       windowsHide: true,
+      signal,
       timeout,
     });
   try {
@@ -72,7 +73,7 @@ export function googlePrompt(paths, references, prompt) {
 
 export async function edit(request) {
   const { references = [], prompt, signal, onProgress = () => {} } = request;
-  const { file, args: prefix, env, noServer } = await agy.forEdit();
+  const { file, args: prefix, env, noServer } = await agy.forEdit(signal);
   return withImages(request, async (dir, paths) => {
     const args = [
       ...prefix,

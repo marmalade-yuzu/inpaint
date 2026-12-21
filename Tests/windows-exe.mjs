@@ -1,5 +1,5 @@
 // Run the standalone download away from the checkout with no Node on PATH.
-// Its self-test starts the same server, fetches editor assets, then exits.
+// Its self-test starts the same server, checks the editor assets and waits for last-tab shutdown.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -22,7 +22,9 @@ try {
   assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
   const leftovers = (await readdir(dir)).filter((name) => name.startsWith('Inpaint-'));
   assert.deepEqual(leftovers, []);
-  console.log('Standalone EXE started the editor without Node on PATH and cleaned up.');
+  console.log(
+    'Standalone EXE started without Node on PATH, quit after the last tab closed and cleaned up.',
+  );
 } finally {
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }

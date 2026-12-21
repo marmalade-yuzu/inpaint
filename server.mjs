@@ -86,6 +86,20 @@ export async function start(backend = openai, config = {}, googleBackend = googl
   let active = null,
     progress = '';
   const authorize = accessPolicy(config, token);
+  const lifetime = new AbortController();
+  const servers = [];
+  let sessions = 0,
+    quitTimer;
+  function close() {
+    if (lifetime.signal.aborted) return;
+    clearTimeout(quitTimer);
+    lifetime.abort();
+    active?.abort();
+    for (const server of servers) {
+      server.close();
+      server.closeAllConnections();
+    }
+  }
   const handle = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (config.tailHost) res.setHeader('X-Inpaint-Sharing', 'enabled');
@@ -110,6 +124,20 @@ export async function start(backend = openai, config = {}, googleBackend = googl
         );
       }
       if (authorize(route, req, reply) !== true) return;
+      // A live response tracks the browser even when background timers are
+      // suspended. Only arm the timer after an authenticated editor connects.
+      if (req.method === 'GET' && req.url === '/session') {
+        if (route !== 'local' || !config.autoQuitMs) return reply(204, '');
+        clearTimeout(quitTimer);
+        sessions++;
+        res.once('close', () => {
+          if (--sessions === 0 && !lifetime.signal.aborted)
+            quitTimer = setTimeout(close, config.autoQuitMs);
+        });
+        res.writeHead(200, { 'Content-Type': 'text/plain', Connection: 'close' });
+        res.write('open\n');
+        return;
+      }
       const settings = /^\/provider\/(openai|google)\/(settings|browse|reset)$/.exec(req.url);
       if (settings) {
         if (route !== 'local') return reply(403, 'Forbidden');
@@ -133,7 +161,7 @@ export async function start(backend = openai, config = {}, googleBackend = googl
         choosing = true;
         try {
           if (action === 'browse') {
-            if (!(await preferences.browse(key))) return reply(204, '');
+            if (!(await preferences.browse(key, lifetime.signal))) return reply(204, '');
           } else await preferences.reset(key);
           provider.invalidate?.();
           return reply(200, 'OK');
@@ -151,7 +179,7 @@ export async function start(backend = openai, config = {}, googleBackend = googl
             name,
             providers
               .get(name)
-              .check()
+              .check(lifetime.signal)
               .finally(() => checking.delete(name)),
           );
         const status = await checking.get(name);
@@ -220,7 +248,6 @@ export async function start(backend = openai, config = {}, googleBackend = googl
       reply(500, e.message);
     }
   };
-  const servers = [];
   async function listen(ip, port) {
     const server = createServer(handle);
     await new Promise((resolve, reject) => server.once('error', reject).listen(port, ip, resolve));
@@ -239,36 +266,37 @@ export async function start(backend = openai, config = {}, googleBackend = googl
   config.lan = servers.slice(1).map((s) => s.address().address);
   return {
     url: base + '/#' + token,
-    close: () => {
-      active?.abort();
-      for (const server of servers) {
-        server.close();
-        server.closeAllConnections();
-      }
-    },
+    close,
+    signal: lifetime.signal,
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const app = await start(
-    undefined,
-    process.platform === 'darwin' && process.argv.includes('--launcher')
-      ? await networkSettings()
-      : {},
-  );
+  const launcher = process.argv.includes('--launcher');
+  const open = process.argv.includes('--open');
+  const autoQuit = process.platform === 'win32' && (launcher || open);
+  const config = process.platform === 'darwin' && launcher ? await networkSettings() : {};
+  if (autoQuit) config.autoQuitMs = 5000;
+  const app = await start(undefined, config);
   const chinese = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh');
-  if (!process.argv.includes('--launcher')) {
+  if (!launcher) {
     console.log(
       chinese
         ? 'Inpaint 已启动。请保持此窗口打开。按 Ctrl+C 停止。'
         : 'Inpaint is running. Keep this window open and press Ctrl+C to stop.',
     );
+    if (autoQuit)
+      console.log(
+        chinese
+          ? '关闭最后一个编辑器标签页后，Inpaint 将在 5 秒后退出。'
+          : 'Inpaint quits 5 seconds after you close the last editor tab.',
+      );
     console.log(
       chinese ? '请在浏览器中打开下方链接。请勿分享此链接。' : 'Private editor link (do not share)',
     );
   }
   console.log(app.url);
-  if (process.argv.includes('--open') && process.env.INPAINT_NO_BROWSER !== '1') {
+  if (open && process.env.INPAINT_NO_BROWSER !== '1') {
     const [command, ...args] =
       process.platform === 'win32'
         ? [join(process.env.SystemRoot, 'System32', 'rundll32.exe'), 'url.dll,FileProtocolHandler']
@@ -281,7 +309,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   process.once('SIGINT', app.close);
   process.once('SIGTERM', app.close);
-  if (process.argv.includes('--launcher')) {
+  if (launcher) {
+    app.signal.addEventListener('abort', () => process.stdin.destroy(), { once: true });
     process.stdin.resume();
     process.stdin.once('end', app.close);
   }

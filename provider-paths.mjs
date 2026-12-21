@@ -21,10 +21,10 @@ function executable(name) {
 
 // A web file input only supplies a copy of a file. Get the actual path from
 // the host's picker instead. Never take a command or path from the HTTP body.
-async function pick(name) {
+async function pick(name, signal) {
   const expected = executable(name);
   const title = 'Inpaint — Choose a trusted ' + expected + ' / 选择可信的 ' + expected;
-  const options = { timeout: 180000, windowsHide: true };
+  const options = { signal, timeout: 180000, windowsHide: true };
   try {
     if (windows) {
       const ps = join(
@@ -100,8 +100,8 @@ export function providerPaths(folder = join(root, 'Inpaint'), choose = pick) {
       const file = saved(name);
       return file && validate(name, file);
     },
-    async browse(name) {
-      const file = await choose(name);
+    async browse(name, signal) {
+      const file = await choose(name, signal);
       if (!file) return false;
       validate(name, file);
       await mkdir(folder, { recursive: true, mode: 0o700 });

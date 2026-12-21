@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Inpaint")]
 [assembly: AssemblyProduct("Inpaint")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.6.1.0")]
 
 internal static class Launcher {
     static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
@@ -46,13 +46,26 @@ internal static class Launcher {
                                 !web.DownloadString(new Uri(address, "/app.js")).Contains("setupLanguage"))
                                 throw new InvalidDataException();
                         }
+                        // Exercise last-tab shutdown with the launcher pipe still open.
+                        var request = (HttpWebRequest)WebRequest.Create(new Uri(address, "/session"));
+                        request.Proxy = null;
+                        request.Timeout = 5000;
+                        request.Headers[HttpRequestHeader.Authorization] = "Bearer " + address.Fragment.Substring(1);
+                        using (var response = (HttpWebResponse)request.GetResponse()) {
+                            if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException();
+                            request.Abort();
+                        }
+                        if (!server.WaitForExit(15000) || server.ExitCode != 0)
+                            throw new InvalidOperationException("Last-tab shutdown failed.");
                     } else {
                         ShowWindow(server, address);
                     }
                 } finally {
                     // The server also receives EOF if the launcher is closed unexpectedly.
-                    server.StandardInput.Close();
-                    if (!server.WaitForExit(5000)) server.Kill();
+                    if (!server.HasExited) {
+                        server.StandardInput.Close();
+                        if (!server.WaitForExit(5000)) server.Kill();
+                    }
                 }
             }
             return 0;
@@ -85,8 +98,8 @@ internal static class Launcher {
             window.AutoScaleMode = AutoScaleMode.Dpi;
             window.AutoScaleDimensions = new SizeF(96, 96);
             var status = new Label { Left = 20, Top = 18, Width = 364, Height = 72,
-                Text = T("Inpaint is running on this PC.\n\nKeep this window open while editing. Save your work before you quit.",
-                         "Inpaint 已在本机启动。\n\n编辑时请保持此窗口打开，退出前请保存图片。") };
+                Text = T("Save before closing the editor.\n\nInpaint quits 5 seconds after you close the last editor tab. Click Quit to stop it now.",
+                         "关闭编辑器前请先保存图片。\n\n关闭最后一个编辑器标签页 5 秒后，Inpaint 会自动退出。点“退出”可立即停止。") };
             var open = new Button { Left = 20, Top = 100, Width = 235, Height = 34,
                 Text = T("Open editor", "打开编辑器") };
             var quit = new Button { Left = 266, Top = 100, Width = 116, Height = 34,
@@ -106,6 +119,10 @@ internal static class Launcher {
                 health.Tick += delegate {
                     if (!server.HasExited) return;
                     health.Stop();
+                    if (server.ExitCode == 0) {
+                        window.Close();
+                        return;
+                    }
                     open.Enabled = false;
                     status.Text = T("The editor stopped. Close this window and open Inpaint again.",
                         "编辑器已停止。请关闭此窗口并重新打开 Inpaint。");

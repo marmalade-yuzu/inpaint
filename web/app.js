@@ -31,6 +31,38 @@ if (local) headers.authorization = 'Bearer ' + location.hash.slice(1);
 else if (sessionStorage.getItem('inpaint-session'))
   headers.authorization = 'Bearer ' + sessionStorage.getItem('inpaint-session');
 
+// Keep one connection per browser profile. Another tab takes over the lock
+// if the current one closes. A reload or Back navigation can reconnect.
+if (local && location.hash) {
+  let session;
+  function attach() {
+    session = new AbortController();
+    const { signal } = session;
+    async function watch() {
+      for (let attempt = 0; attempt < 3 && !signal.aborted; attempt++) {
+        try {
+          const response = await fetch('/session', { headers, signal });
+          if (response.status !== 200) return;
+          await response.text();
+        } catch {
+          if (signal.aborted) return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    }
+    if (navigator.locks)
+      navigator.locks.request('inpaint-session', { signal }, watch).catch(() => {
+        if (!signal.aborted) watch();
+      });
+    else watch();
+  }
+  addEventListener('pagehide', () => session.abort());
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) attach();
+  });
+  attach();
+}
+
 const screen = $('screen'),
   stage = $('stage'),
   ctx = screen.getContext('2d');

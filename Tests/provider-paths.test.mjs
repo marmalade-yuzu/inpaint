@@ -39,7 +39,9 @@ test('only the local launcher can see or change paths and only the native picker
     browse: async (...args) => {
       started.resolve();
       calls++;
-      assert.deepEqual(args, ['codex']);
+      assert.equal(args[0], 'codex');
+      assert(args[1] instanceof AbortSignal);
+      assert.equal(args.length, 2);
       return gate.promise;
     },
   };

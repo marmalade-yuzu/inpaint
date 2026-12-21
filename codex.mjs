@@ -17,7 +17,7 @@ export function editInputs(paths, references, prompt) {
 
 export async function edit(request) {
   const { references = [], prompt, signal, onProgress = () => {} } = request;
-  const helper = await codex.forEdit();
+  const helper = await codex.forEdit(signal);
   return withImages(request, (dir, paths) =>
     session(helper, dir, editInputs(paths, references, prompt), signal, onProgress),
   );
@@ -29,7 +29,9 @@ export const { check, currentPath, invalidate } = codex;
 async function probe(helper) {
   const dir = await mkdtemp(join(tmpdir(), 'inpaint-check-'));
   try {
-    await session(helper, dir, null, AbortSignal.timeout(25000), () => {});
+    const timeout = AbortSignal.timeout(25000);
+    const signal = helper.signal ? AbortSignal.any([helper.signal, timeout]) : timeout;
+    await session(helper, dir, null, signal, () => {});
   } finally {
     // Windows can briefly hold the workspace open as the CLI exits.
     await rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
