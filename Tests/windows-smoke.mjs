@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
-import { mkdir, writeFile, copyFile, unlink } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, unlink, mkdtemp } from 'node:fs/promises';
 
 const cwd = resolve('.build/portable check/Inpaint');
-const profile = resolve('.build/Windows User');
+const profile = await mkdtemp(resolve('.build/Windows User-'));
 const npm = join(profile, 'AppData', 'Roaming', 'npm');
 const bin = join(npm, 'node_modules', '@openai', 'codex', 'bin');
 await mkdir(bin, { recursive: true });
@@ -135,6 +135,16 @@ try {
   });
   assert.match(diagnostic.stdout, /Codex · Desktop · Connected/);
   assert.match(diagnostic.stdout, /Antigravity · Desktop · Connected/);
+  const standalone = join(env.LOCALAPPDATA, 'agy', 'bin');
+  await mkdir(standalone, { recursive: true });
+  await copyFile(helper, join(standalone, 'agy.exe'));
+  await writeFile(join(profile, 'legacy-agy.flag'), '');
+  const legacy = await get('/ready?provider=google');
+  assert.equal(legacy.status, 200, await legacy.text());
+  assert.equal(legacy.headers.get('X-Inpaint-Helper'), null);
+  assert.equal(legacy.headers.get('X-Inpaint-Check'), 'models');
+  await edit('google');
+  console.log('Antigravity without usage and --no-server passed.');
 } finally {
   if (child.exitCode === null && !child.signalCode)
     spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'inherit' });

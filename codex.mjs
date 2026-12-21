@@ -29,7 +29,7 @@ export const check = codex.check;
 async function probe(helper) {
   const dir = await mkdtemp(join(tmpdir(), 'inpaint-check-'));
   try {
-    return await session(helper, dir, null, AbortSignal.timeout(25000), () => {});
+    await session(helper, dir, null, AbortSignal.timeout(25000), () => {});
   } finally {
     // Windows can briefly hold the workspace open as the CLI exits.
     await rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });

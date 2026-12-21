@@ -6,13 +6,13 @@ import { presets } from '../web/presets.js';
 
 const requests = [];
 const backend = {
-  check: async () => 'desktop',
+  check: async () => ({ desktop: true }),
   edit: async ({ photo, references, prompt }) => {
     requests.push({ references, prompt });
     return photo;
   },
 };
-const app = await start(backend, {}, backend);
+const app = await start(backend, {}, { ...backend, check: async () => ({ modelsOnly: true }) });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1240, height: 840 } });
@@ -108,6 +108,9 @@ try {
   assert.equal(await page.locator('.custom').count(), 0);
   await page.click('#screen');
   await page.selectOption('#provider', 'google');
+  await page.waitForSelector('#account.good');
+  assert.equal(await page.textContent('#account span'), 'Google · 已获取模型');
+  assert.match(await page.textContent('#privacy'), /登录状态尚未确认/);
   await page.fill('#prompt', '保留光线');
   await page.click('#generate');
   await page.waitForSelector('#after');

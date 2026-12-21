@@ -143,8 +143,8 @@ export function providerClient(name, probe, discover = installedClients) {
     let firstError;
     for await (const candidate of discover(name)) {
       try {
-        await probe(candidate);
-        return candidate;
+        const capabilities = await probe(candidate);
+        return { ...candidate, ...capabilities };
       } catch (error) {
         firstError ??= error;
       }
@@ -169,7 +169,8 @@ export function providerClient(name, probe, discover = installedClients) {
   }
   return {
     async check() {
-      return (await refresh()).desktop ? 'desktop' : true;
+      const { desktop, modelsOnly } = await refresh();
+      return { desktop: !!desktop, modelsOnly: !!modelsOnly };
     },
     forEdit() {
       return selected ?? refresh();

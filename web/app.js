@@ -87,10 +87,11 @@ async function request(path, options = {}) {
 const provider = $('provider');
 if (sessionStorage.getItem('inpaint-provider') === 'google') provider.value = 'google';
 let connection = 0,
-  desktopHelper = false;
+  desktopHelper = false,
+  modelsOnly = false;
 async function connect() {
   const current = ++connection;
-  ready = false;
+  ready = modelsOnly = false;
   $('account').disabled = true;
   updateAccount();
   controls();
@@ -98,6 +99,7 @@ async function connect() {
     const response = await request('/ready?provider=' + provider.value);
     if (current !== connection) return;
     desktopHelper = response.headers.get('X-Inpaint-Helper') === 'desktop';
+    modelsOnly = response.headers.get('X-Inpaint-Check') === 'models';
     ready = true;
     message();
   } catch (e) {
@@ -112,24 +114,31 @@ function updateAccount() {
   const account = $('account');
   const google = provider.value === 'google';
   account.className = account.disabled ? 'plain' : ready ? 'good' : 'bad';
-  const connected = desktopHelper
-    ? google
-      ? 'Google · Desktop'
-      : 'ChatGPT · Desktop'
-    : google
-      ? 'Google connected'
-      : 'ChatGPT connected';
+  const connected = modelsOnly
+    ? 'Google · Models available'
+    : desktopHelper
+      ? google
+        ? 'Google · Desktop'
+        : 'ChatGPT · Desktop'
+      : google
+        ? 'Google connected'
+        : 'ChatGPT connected';
   account.lastElementChild.textContent = t(
     account.disabled ? 'Checking sign-in…' : ready ? connected : 'Reconnect',
   );
   account.title = t(
     google ? 'Check Google sign-in through Antigravity' : 'Check ChatGPT sign-in through Codex',
   );
-  $('privacy').textContent = t(
-    google
-      ? 'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
-      : 'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
-  );
+  const note = modelsOnly
+    ? t('Antigravity listed models but could not confirm sign-in.') + ' '
+    : '';
+  $('privacy').textContent =
+    note +
+    t(
+      google
+        ? 'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
+        : 'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
+    );
 }
 provider.onchange = () => {
   sessionStorage.setItem('inpaint-provider', provider.value);

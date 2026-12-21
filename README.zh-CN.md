@@ -21,7 +21,7 @@ Windows 桌面版支持还在试用阶段。Inpaint 会查找桌面应用安装�
 ## 在 Mac、Linux 或 Windows 上设置 CLI
 
 - **ChatGPT** — 安装 [Codex CLI](https://developers.openai.com/codex/cli/)。运行 `codex login`，选择用 ChatGPT 登录。运行 `codex login status` 检查登录状态。
-- **Google** — 安装 [Antigravity CLI](https://antigravity.google/docs/getting-started/)。运行 `agy login` 登录。运行 `agy usage --json` 查看账号状态。图片模型由 Google 选择。
+- **Google** — 安装 [Antigravity CLI](https://antigravity.google/docs/getting-started/)。运行 `agy login` 登录。运行 `agy usage --json` 查看账号状态。旧版本没有这个命令时，Inpaint 会改用 `agy models`。**已获取模型** 表示成功读取模型列表，仍需确认登录状态和图片生成权限。图片模型由 Google 选择。
 
 只需选择一家服务商，使用自己的账号登录，无需 API 密钥。账号需要有图片生成权限。Inpaint 是独立开发的工具。服务商更新软件后，部分功能可能会有变化。
 

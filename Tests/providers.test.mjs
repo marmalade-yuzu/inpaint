@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtemp, mkdir, rm, writeFile, symlink, readFile, access } from 'node:fs/promises';
 import { start } from '../server.mjs';
-import { googlePrompt, readGenerated } from '../antigravity.mjs';
+import { googlePrompt, readGenerated, probe } from '../antigravity.mjs';
 import { pngHeader, withImages } from '../images.mjs';
 
 test('provider checks and requests are separate, with no fallback on failure', async (t) => {
@@ -43,6 +43,34 @@ test('provider checks and requests are separate, with no fallback on failure', a
   assert.equal(await send('other'), 400);
   assert.equal(await send(), 200);
   assert.deepEqual(seen, ['check google', 'check openai', 'edit google', 'edit openai']);
+});
+
+test('Antigravity checks advertised commands only and keeps sandboxing mandatory', async () => {
+  const helper = { file: 'agy', args: [], env: {} };
+  const flags =
+    '-p --mode --sandbox --output-format --settings --disable-slash-commands --print-timeout';
+  const calls = [];
+  function inspect(help, stdout) {
+    calls.length = 0;
+    return probe(helper, async (_file, args) => {
+      calls.push(args);
+      return args[0] === '--help' ? { stdout: '', stderr: help } : { stdout };
+    });
+  }
+  const old = flags + '\r\n  models   List available models';
+  const current = old + '\n  --no-server  Local server\n  usage   Show usage';
+  assert.deepEqual(await inspect(old, 'name-1.2\tModel 1\r\n'), {
+    noServer: false,
+    modelsOnly: true,
+  });
+  assert.deepEqual(calls, [['--help'], ['models']]);
+  await assert.rejects(inspect(old, 'Please sign in'), /Could not verify/);
+  await assert.rejects(inspect(old.replace('--sandbox', ''), 'name\tmodel'), /Could not verify/);
+  assert.deepEqual(calls, [['--help']]);
+  const ok = JSON.stringify({ status: 'SUCCESS', command: { name: 'usage' } });
+  assert.deepEqual(await inspect(current, ok), { noServer: true, modelsOnly: false });
+  await assert.rejects(inspect(current, '{"status":"ERROR"}'), /Could not verify/);
+  assert.deepEqual(calls, [['--help'], ['usage', '--json']]);
 });
 
 test('Antigravity receives a temporary crop, mask and ordered references', async () => {

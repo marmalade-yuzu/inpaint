@@ -20,6 +20,9 @@ const zh = {
     '请打开 Antigravity 桌面版，登录后重新连接。如果仍无法连接，请安装 Antigravity CLI。',
   'Could not verify the Antigravity desktop helper. Update Antigravity and sign in, or install Antigravity CLI.':
     '无法验证 Antigravity 桌面版的辅助程序。请更新并登录 Antigravity，或安装 Antigravity CLI。',
+  'Google · Models available': 'Google · 已获取模型',
+  'Antigravity listed models but could not confirm sign-in.':
+    '已获取 Antigravity 模型列表，登录状态尚未确认。',
   'Google connected': '已连接 Google',
   'ChatGPT connected': '已连接 ChatGPT',
   Reconnect: '重新连接',

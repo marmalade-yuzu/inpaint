@@ -90,11 +90,11 @@ test('only sign-in probes fall back and reconnect discovers a new helper', async
     },
     () => candidates,
   );
-  assert.equal(await client.check(), 'desktop');
+  assert.deepEqual(await client.check(), { desktop: true, modelsOnly: false });
   assert.equal((await client.forEdit()).file, 'desktop');
   assert.deepEqual(attempts, ['standalone', 'desktop']);
   working = 'standalone';
-  assert.equal(await client.check(), true);
+  assert.deepEqual(await client.check(), { desktop: false, modelsOnly: false });
   assert.equal((await client.forEdit()).file, 'standalone');
   assert.deepEqual(attempts, ['standalone', 'desktop', 'standalone']);
   working = null;

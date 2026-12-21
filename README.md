@@ -21,7 +21,7 @@ Desktop support is experimental. Inpaint looks for tools installed by the Window
 ## Set up a CLI on Mac, Linux or Windows
 
 - **ChatGPT** — Install [Codex CLI](https://developers.openai.com/codex/cli/). Run `codex login` and choose ChatGPT. Check your login with `codex login status`.
-- **Google** — Install [Antigravity CLI](https://antigravity.google/docs/getting-started/). Run `agy login`. Check your account with `agy usage --json`. Google chooses the image model.
+- **Google** — Install [Antigravity CLI](https://antigravity.google/docs/getting-started/). Run `agy login`. Check your account with `agy usage --json`. If your version has no usage command, Inpaint runs `agy models` instead. **Models available** means the model list loaded. Sign-in and image access are still unconfirmed. Google chooses the image model.
 
 You only need one service. Use your own account. No API key is needed. Your account must support image generation. This independent app relies on the installed tools, which can change over time.
 

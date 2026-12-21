@@ -15,39 +15,40 @@ const settings = {
 const agy = providerClient('agy', probe);
 export const check = agy.check;
 
-async function probe({ file, args, env, desktop }) {
-  try {
-    if (desktop) {
-      const { stdout, stderr } = await run(file, ['--help'], {
-        cwd: tmpdir(),
-        env,
-        windowsHide: true,
-        timeout: 5000,
-      });
-      const flags = new Set((stdout + '\n' + stderr).split(/\s+/));
-      if (
-        ![
-          '-p',
-          '--mode',
-          '--no-server',
-          '--sandbox',
-          '--output-format',
-          '--settings',
-          '--disable-slash-commands',
-          '--print-timeout',
-        ].every((flag) => flags.has(flag))
-      )
-        throw Error('Incompatible desktop helper');
-    }
-    const { stdout } = await run(file, [...args, 'usage', '--json'], {
+// Older releases predate both the usage command and the shared server.
+// Check capabilities before sending any photo or starting a generation.
+export async function probe({ file, args, env, desktop }, execute = run) {
+  const command = (argv, timeout) =>
+    execute(file, [...args, ...argv], {
       cwd: tmpdir(),
       env,
       windowsHide: true,
-      timeout: 30000,
+      timeout,
     });
-    const reply = JSON.parse(stdout);
-    if (reply.status !== 'SUCCESS' || reply.command?.name !== 'usage') throw Error('No account');
-    return true;
+  try {
+    const { stdout, stderr } = await command(['--help'], 8000);
+    const help = stdout + '\n' + stderr;
+    const flags = new Set(help.split(/\s+/));
+    const required = [
+      '-p',
+      '--mode',
+      '--sandbox',
+      '--output-format',
+      '--settings',
+      '--disable-slash-commands',
+      '--print-timeout',
+    ];
+    if (!required.every((flag) => flags.has(flag))) throw Error('Incompatible helper');
+    const noServer = flags.has('--no-server');
+    if (/^\s*usage\s+/m.test(help)) {
+      const reply = JSON.parse((await command(['usage', '--json'], 30000)).stdout);
+      if (reply.status !== 'SUCCESS' || reply.command?.name !== 'usage') throw Error('No account');
+      return { noServer, modelsOnly: false };
+    }
+    if (!/^\s*models\s+/m.test(help)) throw Error('No supported check');
+    const models = await command(['models'], 30000);
+    if (!/^[\w.:/-]+\t\S/m.test(models.stdout)) throw Error('No models');
+    return { noServer, modelsOnly: true };
   } catch (e) {
     if (desktop)
       throw Error(
@@ -71,11 +72,11 @@ export function googlePrompt(paths, references, prompt) {
 
 export async function edit(request) {
   const { references = [], prompt, signal, onProgress = () => {} } = request;
-  const { file, args: prefix, env } = await agy.forEdit();
+  const { file, args: prefix, env, noServer } = await agy.forEdit();
   return withImages(request, async (dir, paths) => {
     const args = [
       ...prefix,
-      '--no-server',
+      ...(noServer ? ['--no-server'] : []),
       '--sandbox',
       '--mode',
       'accept-edits',

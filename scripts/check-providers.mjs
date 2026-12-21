@@ -11,8 +11,16 @@ for (const [name, provider] of [
   ['Antigravity', agy],
 ]) {
   try {
-    const source = (await provider.check()) === 'desktop' ? (zh ? '桌面版' : 'Desktop') : 'CLI';
-    console.log(name, '·', source, '·', zh ? '已连接' : 'Connected');
+    const { desktop, modelsOnly } = await provider.check();
+    const source = desktop ? (zh ? '桌面版' : 'Desktop') : 'CLI';
+    const status = modelsOnly
+      ? zh
+        ? '已获取模型列表，登录状态未确认'
+        : 'Models available, sign-in unverified'
+      : zh
+        ? '已连接'
+        : 'Connected';
+    console.log(name, '·', source, '·', status);
   } catch {
     console.log(
       name,
