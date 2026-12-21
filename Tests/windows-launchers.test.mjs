@@ -17,18 +17,24 @@ test(
     await mkdir(scripts);
     await copyFile('scripts/run-node.cmd', join(scripts, 'run-node.cmd'));
     const env = { ...process.env };
-    for (const key of Object.keys(env)) {
-      if (['path', 'programfiles', 'localappdata', 'userprofile'].includes(key.toLowerCase()))
-        delete env[key];
-    }
     const system = join(process.env.SystemRoot, 'System32');
     const programs = join(root, 'Program Files');
-    Object.assign(env, {
-      PATH: system,
-      ProgramFiles: programs,
-      LOCALAPPDATA: root,
-      USERPROFILE: root,
-    });
+    env.TEST_NODE_PATH = system;
+    // Windows can restore ProgramFiles when it creates cmd.exe. Set the fake
+    // folders inside that shell so an installed copy cannot affect this test.
+    await writeFile(
+      join(root, 'test.cmd'),
+      [
+        '@echo off',
+        'set "PATH=%TEST_NODE_PATH%"',
+        'set "ProgramFiles=%~dp0Program Files"',
+        'set "USERPROFILE=%~dp0"',
+        'set "LOCALAPPDATA=%~dp0"',
+        'call ".\\%~1"',
+        'exit /b %errorlevel%',
+        '',
+      ].join('\r\n'),
+    );
     const installed = join(programs, 'nodejs', 'node.exe');
     await mkdir(dirname(installed), { recursive: true });
     const wrappers = [
@@ -44,25 +50,29 @@ test(
     }
     function verify(expected) {
       for (const [cmd, , args] of wrappers) {
-        const result = spawnSync(process.env.ComSpec, ['/d', '/c', 'call "' + cmd + '"'], {
-          cwd: root,
-          env,
-          windowsVerbatimArguments: true,
-          input: '\n',
-          encoding: 'utf8',
-          timeout: 10000,
-        });
+        const result = spawnSync(
+          process.env.ComSpec,
+          ['/d', '/c', 'call .\\test.cmd "' + cmd + '"'],
+          {
+            cwd: root,
+            env,
+            windowsVerbatimArguments: true,
+            input: '\n',
+            encoding: 'utf8',
+            timeout: 10000,
+          },
+        );
         assert.equal(result.status, expected ? 0 : 1, result.stderr + result.stdout);
         assert(
           result.stdout.includes(expected ? expected + '|' + args : 'Inpaint-Windows-x64.zip'),
-          result.stdout,
+          result.stderr + result.stdout,
         );
       }
     }
     verify(null);
     await copyFile(process.execPath, installed);
     verify(installed);
-    env.PATH = dirname(process.execPath) + ';' + system;
+    env.TEST_NODE_PATH = dirname(process.execPath) + ';' + system;
     verify(process.execPath);
     const portable = join(root, 'runtime', 'node.exe');
     await mkdir(dirname(portable));
