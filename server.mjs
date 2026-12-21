@@ -14,13 +14,10 @@ const files = {
   '/style.css': 'style.css',
   '/app.js': 'app.js',
   '/language.js': 'language.js',
-  '/manual.js': 'manual.js',
-  '/README.md': '../README.md',
-  '/README.zh-CN.md': '../README.zh-CN.md',
+  '/tour.js': 'tour.js',
   '/pixels.js': 'pixels.js',
 };
 const types = {
-  md: 'text/plain; charset=utf-8',
   html: 'text/html',
   js: 'text/javascript',
   css: 'text/css',

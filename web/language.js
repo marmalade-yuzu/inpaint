@@ -1,8 +1,11 @@
 // English is the source text and fallback. Never translate filenames, user
 // prompts, layer names or anything sent to a provider.
 const zh = {
-  'Go to section': '跳转到章节',
-  Manual: '使用手册',
+  'Quick tour': '新手引导',
+  Skip: '跳过',
+  Back: '上一步',
+  Next: '下一步',
+  Finish: '完成',
   Language: '语言',
   Close: '关闭',
   Devices: '连接设备',
@@ -207,7 +210,6 @@ const zh = {
   'Failed to fetch': '连接失败，请确认 Inpaint 仍在运行。',
   'Load failed': '加载失败，请确认 Inpaint 仍在运行。',
   'Could not start Codex.': '无法启动 Codex。',
-  'Could not open the manual.': '无法打开使用手册。',
   'Loading…': '正在加载…',
 };
 

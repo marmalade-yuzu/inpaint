@@ -65,6 +65,7 @@ try {
   page.on('pageerror', (err) => console.error(err));
   await page.goto(local.url);
   await page.waitForSelector('#account.good');
+  await page.click('#tourSkip');
   await page.screenshot({ path: '.build/home.png' });
   await page.setInputFiles('#file', {
     name: 'circle.png',

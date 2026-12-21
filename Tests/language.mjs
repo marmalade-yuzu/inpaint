@@ -44,21 +44,18 @@ try {
   await expectText('#empty h1', '把照片拖到这里');
   assert.equal(await page.getAttribute('#undo', 'aria-label'), '撤销笔画');
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN');
-  await page.screenshot({ path: '.build/zh-home.png' });
-  await page.click('#manualButton');
-  await page.getByRole('heading', { name: '第一次修图' }).waitFor();
-  assert.equal(await page.locator('#instructions ol').first().locator('li').count(), 5);
-  assert.equal(await page.locator('#instructions pre').count(), 1);
-  await page.screenshot({ path: '.build/zh-manual.png' });
-  await page.selectOption('#chapter', { label: '分图层修改' });
-  assert(await page.locator('#manual').evaluate((el) => el.scrollTop > 200));
-  await page.selectOption('#manual .language', 'en');
-  await page.getByRole('heading', { name: 'Make your first edit' }).waitFor();
+  await expectText('#tourTitle', '打开照片');
+  await page.click('#tourNext');
+  await expectText('#tourTitle', '涂出要修改的区域');
+  await page.selectOption('#tour .language', 'en');
+  await expectText('#tourTitle', 'Paint the area to change');
   await page.keyboard.press('Escape');
+  await page.waitForSelector('#tour', { state: 'hidden' });
   await expectText('#open', 'Open photo');
   assert.equal(checks, 1);
   await page.reload();
   await page.waitForSelector('#account.good');
+  assert(await page.isHidden('#tour'));
   await expectText('#open', 'Open photo');
   const photo = new pngjs.PNG({ width: 512, height: 512 });
   photo.data.fill(255);
@@ -84,9 +81,23 @@ try {
   await choose('zh-CN');
   await expectText('#maskTitle', '调整边缘');
   await expectText('#keepEdge', '保留生成效果');
+  const feather = await page.inputValue('#feather');
+  await page.click('#tourButton');
+  await expectText('#tourTitle', '对比效果');
+  await page.click('#tourNext');
+  await expectText('#tourTitle', '柔化接缝');
+  await page.click('#tourNext');
+  await expectText('#tourTitle', '消除重影');
+  await page.click('#tourSkip');
+  assert.equal(await page.inputValue('#feather'), feather);
   await page.click('#apply');
   await page.click('#layersMode');
   await expectText('.layer strong', 'Brush');
+  await page.click('#tourButton');
+  await page.click('#tourNext');
+  await expectText('#tourTitle', '调整图层');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.layer').count(), 1);
   await page.fill('#layerName', 'Hidden');
   await page.locator('#layerName').blur();
   await choose('en');
@@ -115,7 +126,7 @@ try {
   assert.equal(edits, 1);
   assert.deepEqual(errors, []);
   console.log(
-    'English and Chinese UI, offline manuals, language switching, layer names and errors passed.',
+    'English and Chinese UI, quick tour, language switching, layer names and errors passed.',
   );
 } finally {
   gate.resolve();

@@ -29,7 +29,13 @@ Use your own account. No API key is needed. Your account must support image gene
 
 ## Change the language
 
-Use the menu at the top to choose **English** or **简体中文**. Inpaint starts in your browser’s language if supported. It remembers your choice in this tab. Switching keeps your photo, mask, prompt and layers. Open **Manual** to read this guide offline.
+Use the menu at the top to choose **English** or **简体中文**. Inpaint starts in your browser’s language if supported. It remembers your choice in this tab. Switching keeps your photo, mask, prompt and layers.
+
+## Take the quick tour
+
+The first time you open Inpaint, a short tour points to the buttons. Use **Next** and **Back** to move between steps. Select **Skip** or press **Esc** to leave. The tour uses no AI credits. A browser cookie remembers that you finished or skipped it.
+
+Click **Quick tour** at the top to replay it. On a small screen, tap the play icon. Try it again while previewing an edit or working in **Layers** to learn about those controls. This README is the full manual.
 
 ## Make your first edit
 
@@ -116,5 +122,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs` and `node Tests/language.mjs`. These tests use simulated edits.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs` and `node Tests/tour.mjs`. These tests use simulated edits.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses a mock account. It does not test live image generation.

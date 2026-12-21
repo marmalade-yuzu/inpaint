@@ -18,7 +18,7 @@ if sha256(archive.read_bytes()).hexdigest() != '97cde0e6f2bfc44422cdb37ea507ca06
     raise SystemExit('Unexpected Node.js archive checksum. Remove the cached archive and retry.')
 
 output = dist / 'Inpaint-Windows-x64.zip'
-files = ['Start Inpaint.cmd', 'README.md', 'README.zh-CN.md', 'web/language.js', 'web/manual.js', 'server.mjs', 'network.mjs', 'clients.mjs',
+files = ['Start Inpaint.cmd', 'README.md', 'README.zh-CN.md', 'web/language.js', 'web/tour.js', 'server.mjs', 'network.mjs', 'clients.mjs',
          'codex.mjs', 'antigravity.mjs', 'images.mjs', 'web/app.js', 'web/index.html',
          'web/style.css', 'web/pixels.js']
 with ZipFile(output, 'w', compression=ZIP_DEFLATED) as package, ZipFile(archive) as runtime:

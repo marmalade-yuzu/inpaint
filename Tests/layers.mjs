@@ -31,6 +31,7 @@ try {
   page.on('dialog', (d) => d.accept());
   await page.goto(app.url);
   await page.waitForSelector('#account.good');
+  await page.click('#tourSkip');
   const file = { name: 'photo.png', mimeType: 'image/png', buffer: original };
   await page.setInputFiles('#file', file);
   await page.waitForSelector('#screen');

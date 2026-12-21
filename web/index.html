@@ -27,7 +27,7 @@
         <option value="en" lang="en">English</option>
         <option value="zh-CN" lang="zh-CN">简体中文</option>
       </select>
-      <button id="manualButton" aria-label="Manual" title="Manual">
+      <button id="tourButton" aria-label="Quick tour" title="Quick tour">
         <svg
           width="18"
           height="18"
@@ -38,8 +38,9 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M12 6C8 3 5 4 2 4v15c3 0 6-1 10 2 4-3 7-2 10-2V4c-3 0-6-1-10 2Zm0 0v15" /></svg
-        ><span>Manual</span>
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M10 8l6 4-6 4z" fill="currentColor" /></svg
+        ><span>Quick tour</span>
       </button>
       <button id="devices" hidden>Devices</button>
       <button id="account" class="plain" title="Check ChatGPT sign-in through Codex">
@@ -365,18 +366,29 @@
         </button>
       </div>
     </template>
-    <dialog id="manual" aria-labelledby="manualTitle">
-      <div class="row">
-        <h2 id="manualTitle">Manual</h2>
-        <span class="spacer"></span
-        ><select class="language" aria-label="Language">
-          <option value="en" lang="en">English</option>
-          <option value="zh-CN" lang="zh-CN">简体中文</option>
-        </select>
-        <form method="dialog"><button aria-label="Close" title="Close">×</button></form>
-      </div>
-      <select id="chapter" aria-label="Go to section"></select>
-      <article id="instructions"></article>
+    <dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
+      <div id="spotlight" aria-hidden="true"></div>
+      <section id="tourCard">
+        <div class="row">
+          <span id="tourCount"></span>
+          <span id="tourSteps" aria-hidden="true"></span>
+          <span class="spacer"></span>
+          <select class="language" aria-label="Language">
+            <option value="en" lang="en">English</option>
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+          </select>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="tourTitle"></h2>
+          <p id="tourText"></p>
+        </div>
+        <div class="row">
+          <button id="tourSkip">Skip</button>
+          <span class="spacer"></span>
+          <button id="tourBack">Back</button>
+          <button id="tourNext" class="dark" autofocus>Next</button>
+        </div>
+      </section>
     </dialog>
     <dialog id="sharing" aria-labelledby="sharingTitle">
       <h2 id="sharingTitle">Connect another device</h2>

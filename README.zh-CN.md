@@ -29,7 +29,13 @@
 
 ## 切换语言
 
-在页面顶部选择 **简体中文** 或 **English**。首次打开时，中文浏览器默认显示中文，其他浏览器默认显示英文。当前标签页会记住你的选择。切换语言不会清空照片、蒙版、描述或图层。点击 **使用手册** 可以离线查看本指南。
+在页面顶部选择 **简体中文** 或 **English**。首次打开时，中文浏览器默认显示中文，其他浏览器默认显示英文。当前标签页会记住你的选择。切换语言不会清空照片、蒙版、描述或图层。
+
+## 新手引导
+
+第一次打开 Inpaint 时，页面会依次标出常用按钮。点 **下一步** 或 **上一步** 切换步骤。点 **跳过** 或按 **Esc** 退出。引导不会消耗生成额度。浏览器会用 Cookie 记住你已完成或跳过引导。
+
+点击顶部的 **新手引导** 可以再次查看。小屏幕上请点播放图标。在预览修改或使用 **图层** 时打开引导，还可以了解当前界面的工具。完整用法请看这份 README。
 
 ## 第一次修图
 
@@ -116,5 +122,5 @@
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs` 和 `node Tests/language.mjs`。这些测试使用模拟生成结果。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs` 和 `node Tests/tour.mjs`。这些测试使用模拟生成结果。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

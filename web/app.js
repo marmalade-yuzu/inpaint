@@ -1,5 +1,5 @@
 import { setupLanguage, t } from './language.js';
-import { showManual } from './manual.js';
+import { startTour, refreshTour } from './tour.js';
 import { cropBounds, prepareBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -167,6 +167,7 @@ $('pairForm').onsubmit = async (e) => {
     $('pairError').textContent = pairError = '';
     $('pairing').close();
     await connect();
+    firstVisit();
   } catch (e) {
     $('pairError').textContent = t((pairError = e.message));
   } finally {
@@ -404,7 +405,7 @@ function controls() {
     $(id).classList.toggle('selected', on);
     $(id).setAttribute('aria-pressed', String(on));
   }
-  $('open').disabled = $('choose').disabled = busy || importing;
+  $('tourButton').disabled = $('open').disabled = $('choose').disabled = busy || importing;
   $('addReference').disabled = busy || importing || references.length >= 3;
   for (const el of $('referenceList').querySelectorAll('select,button'))
     el.disabled = busy || importing;
@@ -923,6 +924,7 @@ function clearDrop() {
 }
 window.ondragover = (e) => {
   e.preventDefault();
+  if ($('tour').open) return;
   const toReference = $('references').contains(e.target);
   stage.classList.toggle('over', !toReference);
   $('references').classList.toggle('over', toReference);
@@ -933,6 +935,7 @@ window.ondragleave = (e) => {
 window.ondrop = (e) => {
   e.preventDefault();
   clearDrop();
+  if ($('tour').open) return;
   if ($('references').contains(e.target)) addReferences(Array.from(e.dataTransfer.files));
   else openPhoto(e.dataTransfer.files[0]);
 };
@@ -1239,7 +1242,7 @@ window.onblur = () => {
   space = false;
   controls();
 };
-$('manualButton').onclick = showManual;
+$('tourButton').onclick = () => startTour();
 setupLanguage(() => {
   message(errorText);
   $('pairError').textContent = t(pairError);
@@ -1248,7 +1251,13 @@ setupLanguage(() => {
   displayReferences();
   if (layerMode) refreshLayers();
   if (latest) previewHint();
-  if ($('manual').open) showManual();
+  if ($('tour').open) refreshTour();
   render();
 });
-connect();
+function firstVisit() {
+  if (!loaded && !importing && !document.querySelector('dialog[open]')) startTour(true);
+}
+// A LAN session may need pairing before the first tour.
+const checking = connect();
+if (local || location.protocol === 'https:') firstVisit();
+else checking.then(firstVisit);
