@@ -584,3 +584,121 @@ aside.recovering :is(#references, #editHeading, #prompt, .providerRow, #generate
 aside.recovering hr {
   margin: 16px 0 5px;
 }
+
+#modes {
+  margin: 0 0 18px;
+}
+#layerCount {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding: 1px 6px;
+  background: #222426;
+  color: white;
+  border-radius: 8px;
+}
+aside.layerMode #maskRow button:not(#autoBlend),
+aside.layerMode
+  > :is(hr, #references, #editHeading, #prompt, .providerRow, #generate, #privacy, #help) {
+  display: none;
+}
+#layerList {
+  margin-top: 10px;
+  max-height: 32vh;
+  overflow-y: auto;
+}
+.layer,
+.originalRow {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  gap: 2px;
+}
+.layer.active {
+  border-color: #ffb4a5;
+  background: #fff3ee;
+}
+.layer:not(.active):hover {
+  background: #f5f5f4;
+}
+.layer button:hover {
+  background: #2425270a;
+}
+.layer.muted .selectLayer {
+  opacity: 0.55;
+}
+.layer:not(.muted) .slash {
+  display: none;
+}
+.selectLayer {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 4px;
+  gap: 10px;
+}
+.selectLayer span {
+  flex: 1;
+  min-width: 0;
+}
+.selectLayer strong,
+.selectLayer small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.selectLayer img,
+.originalRow img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #eee;
+}
+.originalRow {
+  color: #696b6b;
+  gap: 10px;
+  padding: 7px 7px 7px 41px;
+}
+aside.layerMode #maskRow {
+  margin-top: 16px;
+}
+#layerSettings {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 10px;
+}
+#layerSettings > .row:first-child {
+  margin-bottom: 13px;
+}
+#layerName {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px;
+}
+#layerDelete {
+  color: #ad3b2a;
+}
+#layerPrompt,
+#layersEmpty {
+  font-size: 13px;
+  margin: 10px 0 16px;
+  overflow-wrap: anywhere;
+  max-height: 6em;
+  overflow-y: auto;
+}
+#opacity {
+  margin: 12px 0 0;
+  width: 100%;
+  accent-color: #292b2b;
+}
+#opacityValue {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

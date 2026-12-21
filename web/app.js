@@ -2,6 +2,9 @@ import { cropBounds, prepareBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
+  up: 'M5 15l7-7 7 7',
+  down: 'M5 9l7 7 7-7',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
   brush: 'M10 13L20 3a1.5 1.5 0 0 1 2 2L12 16M4 16q3-6 8 0 1 6-10 5 2-2 2-5Z',
   eraser: 'M3 12 13 2l9 9-10 10H8l-5-5q-2-2 0-4ZM8 8l9 9M11 21h11',
   undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12',
@@ -44,8 +47,6 @@ let edits = [],
   result = null,
   showBefore = false,
   job = null,
-  baseSaved = false,
-  dirty = false,
   name = '',
   saved = false;
 let zoom = 1,
@@ -265,25 +266,42 @@ $('referenceFile').onchange = (e) => {
 
 function controls() {
   const busy = !!job,
-    locked = busy || !!result;
+    locked = busy || !!result || layerMode;
+  const current = layerMode ? activeLayer() : null;
+  const depth = layerMode ? current?.depth : latest?.blend.depth;
+  document.querySelector('aside').classList.toggle('layerMode', layerMode);
+  $('modes').hidden = !loaded;
+  $('layersMode').disabled = !!result || busy || importing;
+  $('layersMode').title = result ? 'Keep or discard this preview first' : 'Manage kept edits';
+  $('editMode').disabled = importing;
+  $('layerCount').textContent = layers.length;
+  $('layers').hidden = $('layersTip').hidden = !layerMode;
+  for (const id of ['editMode', 'layersMode']) {
+    const on = (id === 'layersMode') === layerMode;
+    $(id).classList.toggle('selected', on);
+    $(id).setAttribute('aria-pressed', String(on));
+  }
   $('open').disabled = $('choose').disabled = busy || importing;
   $('addReference').disabled = busy || importing || references.length >= 3;
   for (const el of $('referenceList').querySelectorAll('select,button'))
     el.disabled = busy || importing;
-  $('save').disabled = busy || !(result || dirty);
+  $('save').disabled = busy || importing || !(result || originalPhoto);
   const recovered = !!result && latest.recovered;
   document.querySelector('aside').classList.toggle('recovering', recovered);
-  $('maskTitle').textContent = result ? 'Blend edges' : 'Mask';
-  $('painting').hidden = !!result;
-  $('blending').hidden = $('autoBlend').hidden = $('apply').hidden = $('views').hidden = !result;
+  $('maskRow').hidden = layerMode && !current;
+  $('maskTitle').textContent = result || layerMode ? 'Blend edges' : 'Mask';
+  $('painting').hidden = !!result || layerMode;
+  $('blending').hidden = $('autoBlend').hidden = !(result || current);
+  $('apply').hidden = !result;
+  $('views').hidden = !(result || (layerMode && layers.length));
+  $('before').textContent = layerMode ? 'Original' : 'Before';
+  $('after').textContent = layerMode ? 'Composite' : 'After';
   $('undo').hidden = $('redo').hidden = !!result;
   $('recover').hidden = !loaded || !!result;
   $('recover').disabled = busy || importing;
-  $('feather').disabled =
-    $('inset').disabled =
-    $('autoBlend').disabled =
-      busy || !latest?.blend.depth;
+  $('feather').disabled = $('inset').disabled = $('autoBlend').disabled = busy || !depth;
   $('generate').disabled =
+    layerMode ||
     recovered ||
     !ready ||
     busy ||
@@ -325,8 +343,9 @@ function render() {
   ox = (w - W) / 2 + cx;
   oy = (h - H) / 2 + cy;
   ctx.imageSmoothingEnabled = scale < 3;
-  ctx.drawImage(result && !showBefore ? result : base, ox, oy, W, H);
-  if (!result) {
+  const display = showBefore ? (layerMode ? originalPhoto : base) : result || base;
+  ctx.drawImage(display, ox, oy, W, H);
+  if (!result && !layerMode) {
     ctx.globalAlpha = 0.54;
     ctx.drawImage(mask, ox, oy, W, H);
     ctx.globalAlpha = 1;
@@ -360,7 +379,7 @@ screen.onwheel = (e) => {
   magnify(Math.exp(-e.deltaY * (e.ctrlKey ? 0.02 : 0.002)), e.offsetX, e.offsetY);
 };
 function tool(b) {
-  if (job || result) return;
+  if (job || result || layerMode) return;
   erase = b;
   for (const id of ['brush', 'eraser']) {
     const on = erase === (id === 'eraser');
@@ -406,7 +425,7 @@ function addPoint(e) {
 screen.onpointerdown = (e) => {
   if (stroke || pan || e.button > 1) return;
   screen.setPointerCapture(e.pointerId);
-  if (space || e.button === 1 || job || result) {
+  if (space || e.button === 1 || job || result || layerMode || importing) {
     pan = { x: e.clientX - cx, y: e.clientY - cy, id: e.pointerId };
     return;
   }
@@ -467,21 +486,214 @@ $('after').onclick = () => {
   controls();
   render();
 };
-$('apply').onclick = () => {
-  base.getContext('2d').drawImage(result, 0, 0);
+// Stack snapshots share their cropped painters and thumbnails. The only
+// full-size backup is the original photo, created on the first Keep.
+let originalPhoto = null;
+let layers = [],
+  historyBack = [],
+  historyForward = [];
+let selected = null,
+  nextLayer = 1,
+  layerMode = false,
+  savedStack = layers;
+
+function thumbnail(source, box) {
+  const { x, y, w, h } = box;
+  const side = Math.min(w, h);
+  const thumb = canvas(88, 88);
+  thumb
+    .getContext('2d')
+    .drawImage(source, x + (w - side) / 2, y + (h - side) / 2, side, side, 0, 0, 88, 88);
+  return thumb.toDataURL();
+}
+function resetLayers() {
+  originalPhoto = null;
+  layers = [];
+  historyBack = [];
+  historyForward = [];
+  selected = null;
+  nextLayer = 1;
+  savedStack = layers;
+  layerMode = false;
+  $('layerList').replaceChildren();
+  $('layerName').value = $('layerPrompt').textContent = '';
+  $('originalThumb').src = thumbnail(base, { x: 0, y: 0, w: base.width, h: base.height });
+}
+function activeLayer() {
+  return layers.find((layer) => layer.id === selected);
+}
+// During slider drags, redraw just the edited region. Other layers may
+// overlap it, but must not be applied twice outside the region.
+function recompose(stack, region = { x: 0, y: 0, w: base.width, h: base.height }) {
+  const g = base.getContext('2d');
+  const { x: left, y: top, w: width, h: height } = region;
+  g.clearRect(left, top, width, height);
+  g.drawImage(originalPhoto, left, top, width, height, left, top, width, height);
+  for (const layer of stack) {
+    if (!layer.visible || !layer.opacity) continue;
+    const { x, y, w, h } = layer.box;
+    const u = Math.max(0, left - x),
+      v = Math.max(0, top - y);
+    const dw = Math.min(w, left + width - x) - u,
+      dh = Math.min(h, top + height - y) - v;
+    if (dw <= 0 || dh <= 0) continue;
+    const crop = g.getImageData(x, y, w, h);
+    layer.composite(crop.data, layer.feather, layer.inset, layer.match, layer.opacity / 100);
+    g.putImageData(crop, x, y, u, v, dw, dh);
+  }
+}
+function setStack(state) {
+  layers = state.layers;
+  selected = state.selected;
+  showBefore = false;
+  recompose(layers);
+  refreshLayers();
+  controls();
+  render();
+}
+function changeStack(next, id = selected) {
+  historyBack.push({ layers, selected });
+  if (historyBack.length > 50) historyBack.shift();
+  historyForward = [];
+  setStack({ layers: next, selected: id });
+}
+function stepHistory(from, to) {
+  if (!from.length || result || job || importing || stroke) return;
+  to.push({ layers, selected });
+  setStack(from.pop());
+}
+$('historyUndo').onclick = () => stepHistory(historyBack, historyForward);
+$('historyRedo').onclick = () => stepHistory(historyForward, historyBack);
+
+function keepLayer() {
+  if (!originalPhoto) {
+    originalPhoto = canvas(base.width, base.height);
+    originalPhoto.getContext('2d').drawImage(base, 0, 0);
+  }
+  const { blend, box, recommended, prompt, source } = latest;
+  const id = nextLayer++;
+  const layer = {
+    id,
+    name: prompt.slice(0, 80) || source + ' ' + id,
+    prompt,
+    source,
+    box,
+    recommended,
+    depth: blend.depth,
+    composite: blend.composite,
+    thumb: thumbnail(result, box),
+    visible: true,
+    opacity: 100,
+    ...blendSettings(),
+  };
   result = null;
-  dirty = true;
-  baseSaved = saved;
   edits = [];
   future = [];
-  showBefore = false;
   $('prompt').value = '';
+  changeStack([...layers, layer], layer.id);
+  if (saved) savedStack = layers;
   tool(false);
   replay();
+}
+$('apply').onclick = keepLayer;
+
+function selectMode(mode) {
+  layerMode = mode;
+  showBefore = false;
+  if (mode) refreshLayers();
+  controls();
+  render();
+}
+$('layersMode').onclick = () => selectMode(true);
+$('editMode').onclick = () => selectMode(false);
+
+function refreshLayers() {
+  const current = activeLayer();
+  $('layersEmpty').hidden = !!layers.length;
+  $('layerSettings').hidden = !current;
+  $('historyUndo').disabled = !historyBack.length;
+  $('historyRedo').disabled = !historyForward.length;
+  if (!layerMode) return;
+  $('layerList').replaceChildren(
+    ...layers.toReversed().map((layer) => {
+      const row = $('layerRow').content.firstElementChild.cloneNode(true);
+      row.classList.toggle('active', layer === current);
+      row.classList.toggle('muted', !layer.visible);
+      const eye = row.querySelector('.visibility');
+      eye.title = (layer.visible ? 'Hide ' : 'Show ') + layer.name;
+      eye.setAttribute('aria-label', eye.title);
+      eye.onclick = () => updateLayer(layer, { visible: !layer.visible });
+      const button = row.querySelector('.selectLayer');
+      button.setAttribute('aria-pressed', String(layer === current));
+      button.title = layer.name;
+      button.onclick = () => {
+        selected = layer.id;
+        refreshLayers();
+        controls();
+      };
+      row.querySelector('img').src = layer.thumb;
+      row.querySelector('strong').textContent = layer.name;
+      row.querySelector('small').textContent =
+        layer.source + ' · ' + (layer.visible ? layer.opacity + '%' : 'Hidden');
+      return row;
+    }),
+  );
+  if (!current) return;
+  $('layerName').value = current.name;
+  $('layerPrompt').textContent = current.prompt;
+  $('layerPrompt').hidden = !current.prompt || current.name === current.prompt;
+  $('layerUp').disabled = current === layers.at(-1);
+  $('layerDown').disabled = current === layers[0];
+  $('opacity').value = current.opacity;
+  $('opacityValue').textContent = current.opacity + '%';
+  setBlendLimits(current.depth);
+  $('feather').value = current.feather;
+  $('inset').value = current.inset;
+  $('match').checked = current.match;
+  blendLabels();
+  $('blendHelp').textContent = current.visible
+    ? 'These adjustments affect only the selected layer.'
+    : 'Show this layer to see your adjustments.';
+}
+
+function updateLayer(layer, changes, previewOnly = false) {
+  const next = layers.map((item) => (item === layer ? { ...item, ...changes } : item));
+  if (!previewOnly) return changeStack(next, layer.id);
+  showBefore = false;
+  recompose(next, layer.box);
+  controls();
+  render();
+}
+function moveLayer(direction) {
+  const next = layers.slice();
+  const i = layers.indexOf(activeLayer());
+  next.splice(i + direction, 0, ...next.splice(i, 1));
+  changeStack(next);
+}
+$('layerUp').onclick = () => moveLayer(1);
+$('layerDown').onclick = () => moveLayer(-1);
+$('layerDelete').onclick = () => {
+  const index = layers.indexOf(activeLayer());
+  const next = layers.filter((layer) => layer.id !== selected);
+  changeStack(next, (next[index] ?? next.at(-1))?.id ?? null);
 };
+$('layerName').onchange = (e) => {
+  const layer = activeLayer();
+  if (!layer) return;
+  const name = e.target.value.trim() || layer.name;
+  e.target.value = name;
+  if (name !== layer.name) updateLayer(layer, { name });
+};
+function adjustLayer(e) {
+  const opacity = Number($('opacity').value);
+  $('opacityValue').textContent = opacity + '%';
+  blendLabels();
+  updateLayer(activeLayer(), { ...blendSettings(), opacity }, e?.type === 'input');
+}
+$('opacity').oninput = $('opacity').onchange = adjustLayer;
 $('prompt').oninput = controls;
 function unsaved() {
-  return result ? !saved : dirty && !baseSaved;
+  return result ? !saved : layers !== savedStack;
 }
 window.onbeforeunload = (e) => {
   if (unsaved() || job) {
@@ -520,7 +732,8 @@ async function openPhoto(file) {
     cx = cy = 0;
     edits = [];
     future = [];
-    dirty = baseSaved = saved = showBefore = false;
+    resetLayers();
+    saved = showBefore = false;
     result = null;
     $('prompt').value = '';
     message();
@@ -576,22 +789,35 @@ function crop(c, { x, y, w, h }) {
   }
   return out.toDataURL('image/png').split(',')[1];
 }
-function paintBlend() {
-  if (!latest || !result) return;
-  const { box, blend } = latest;
+function blendSettings() {
+  return {
+    feather: Number($('feather').value),
+    inset: Number($('inset').value),
+    match: $('match').checked,
+  };
+}
+function blendLabels() {
   const feather = Number($('feather').value),
     inset = Number($('inset').value);
   $('featherPx').textContent = feather + ' px';
   $('insetPx').textContent = inset + ' px';
-  const pixels = blend.paint(feather, inset, $('match').checked);
+}
+function paintBlend(e) {
+  if (layerMode) return adjustLayer(e);
+  if (!latest || !result) return;
+  const { box, blend } = latest;
+  blendLabels();
+  const { feather, inset, match } = blendSettings();
+  const pixels = blend.paint(feather, inset, match);
   result.getContext('2d').putImageData(new ImageData(pixels, box.w, box.h), box.x, box.y);
   showBefore = saved = false;
   controls();
   render();
 }
 function autoBlend() {
-  if (!latest) return;
-  $('feather').value = latest.recommended;
+  const target = layerMode ? activeLayer() : latest;
+  if (!target) return;
+  $('feather').value = target.recommended;
   $('inset').value = 0;
   $('match').checked = true;
   paintBlend();
@@ -600,6 +826,13 @@ $('autoBlend').onclick = autoBlend;
 $('match').onchange = paintBlend;
 $('feather').oninput = $('inset').oninput = paintBlend;
 
+$('feather').onchange = $('inset').onchange = (e) => {
+  if (layerMode) adjustLayer(e);
+};
+function setBlendLimits(depth) {
+  $('feather').max = Math.max(1, Math.min(192, Math.floor(depth)));
+  $('inset').max = Math.min(128, Math.floor(depth * 0.75));
+}
 function preview(out, box, selection, recovered = false) {
   const { x, y, w, h } = box;
   const original = base.getContext('2d').getImageData(x, y, w, h).data;
@@ -610,10 +843,14 @@ function preview(out, box, selection, recovered = false) {
     portrait ? 96 : 12,
     Math.round(blend.depth * (portrait ? 0.32 : 0.035)),
   );
-  latest = { blend, box, recovered, recommended };
+  const prompt = recovered
+    ? ''
+    : $('prompt').value.trim() ||
+      references.map((r) => 'Reference ' + r.number + ' · ' + r.role).join(', ');
+  const source = recovered ? 'Saved PNG' : provider.value === 'google' ? 'Google' : 'OpenAI';
+  latest = { blend, box, recovered, recommended, prompt, source };
   result = out;
-  $('feather').max = Math.max(1, Math.min(192, Math.floor(blend.depth)));
-  $('inset').max = Math.min(128, Math.floor(blend.depth * 0.75));
+  setBlendLimits(blend.depth);
   $('blendHelp').textContent = recovered
     ? 'Blending the differences between the two photos locally. No images are uploaded.'
     : 'Feather softens the edge. Inset brings back the original along the border. Both stay inside the mask.';
@@ -752,28 +989,34 @@ $('generate').onclick = async () => {
 };
 $('cancel').onclick = () => job?.abort();
 $('save').onclick = () => {
-  (result || base).toBlob((blob) => {
+  const exporting = result || base;
+  const stack = layers;
+  exporting.toBlob((blob) => {
     if (!blob) return message('Could not export this photo.');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name + '-inpaint.png';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    if (result) saved = true;
-    else baseSaved = true;
+    if (exporting === result) saved = true;
+    else if (exporting === base && layers === stack) savedStack = stack;
   }, 'image/png');
 };
 window.onkeydown = (e) => {
   if ($('pairing').open || $('sharing').open) return;
-  if (e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'SELECT' || e.target.id === 'layerName') return;
   if (e.target.tagName === 'TEXTAREA') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();
     return;
   }
   if (e.metaKey || e.ctrlKey) {
-    if (e.key.toLowerCase() === 'z') {
+    const key = e.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
       e.preventDefault();
-      $(e.shiftKey ? 'redo' : 'undo').click();
+      const redo = key === 'y' || e.shiftKey;
+      if (layerMode || (!edits.length && !future.length)) {
+        $(redo ? 'historyRedo' : 'historyUndo').click();
+      } else $(redo ? 'redo' : 'undo').click();
     }
     return;
   }
@@ -783,6 +1026,7 @@ window.onkeydown = (e) => {
     controls();
     render();
   }
+  if (layerMode) return;
   if (e.key === 'b' || e.key === 'e') tool(e.key === 'e');
   if (e.key === '[' || e.key === ']') {
     $('size').value =

@@ -111,21 +111,33 @@ export function prepareBlend(original, patch, mask, w) {
     throw Error('Mismatched crop dimensions.');
   const { d, depth } = insideDistance(mask, w);
   const shift = backgroundShift(original, patch, mask);
-  const { grid, stride, step } = toneGrid(original, patch, d, w, depth, shift);
-  const out = original.slice();
-  function paint(feather, inset, match) {
+  const composite = layerPainter(patch, d, w, shift, toneGrid(original, patch, d, w, depth, shift));
+  return {
+    depth,
+    composite,
+    paint(feather, inset, match) {
+      return composite(original.slice(), feather, inset, match);
+    },
+  };
+}
+
+// A kept layer retains the generated crop and its mask distances and tone
+// correction. Its backdrop comes from the currently visible layers below it.
+function layerPainter(patch, d, w, shift, { grid, stride, step }) {
+  return function composite(out, feather, inset, match, opacity = 1) {
     for (let p = 0; p < d.length; p++) {
       if (!d[p]) continue;
       const i = 4 * p,
         dist = d[p] / 8 - 0.5 - inset;
-      const alpha = dist <= 0 ? 0 : feather ? smooth(dist / feather) : 1;
+      if (dist <= 0) continue;
+      const alpha = opacity * (feather ? smooth(dist / feather) : 1);
       // The tone adjustment reaches farther into the patch than the texture
       // transition, so a lighting mismatch doesn't require blurring details.
       const correction = match && feather && dist > 0 ? 1 - smooth(dist / (2 * feather)) : 0;
       if (!correction) {
         for (let c = 0; c < 3; c++) {
           const k = i + c;
-          out[k] = original[k] + alpha * (patch[k] + (match ? shift[c] : 0) - original[k]);
+          out[k] = out[k] + alpha * (patch[k] + (match ? shift[c] : 0) - out[k]);
         }
         continue;
       }
@@ -140,14 +152,11 @@ export function prepareBlend(original, patch, mask, w) {
         const local =
           (1 - y) * ((1 - x) * grid[top] + x * grid[top + 4]) +
           y * ((1 - x) * grid[bottom] + x * grid[bottom + 4]);
-        out[i + c] =
-          original[i + c] +
-          alpha * (patch[i + c] + shift[c] + correction * local - original[i + c]);
+        out[i + c] += alpha * (patch[i + c] + shift[c] + correction * local - out[i + c]);
       }
     }
     return out;
-  }
-  return { depth, paint };
+  };
 }
 
 // Estimate a consistent channel offset from protected context. Skip noisy

@@ -1,8 +1,14 @@
 # Inpaint
 
-A single-purpose local photo editor. Open Inpaint from your Mac’s Applications folder, choose a photo, paint the area in coral and describe what should appear there. Select **Generate edit** and compare **Before** and **After**. **Save PNG** downloads the edited version at the original dimensions. **Keep edit & paint again** makes that version the base for a new edit. **Discard** goes back to the mask. Closing or refreshing the tab loses unsaved work.
+A single-purpose local photo editor. Open Inpaint from your Mac’s Applications folder, choose a photo, paint the area in coral and describe what should appear there. Select **Generate edit** and compare **Before** and **After**. **Save PNG** downloads the edited version at the original dimensions. **Keep as layer & paint again** adds the edit to the layer stack and starts a new mask. **Discard** goes back to the mask. Closing or refreshing the tab loses unsaved work.
 
 Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
+
+## Layers and undo
+
+Keep an edit for each area you want to control separately. Only kept edits become layers. **Generate again** replaces the pending preview. A new generation uses the visible composite as its source. Choose **Layers** to compare **Original** and **Composite** without losing an unfinished mask. The top row draws last. The eye toggles visibility. Select a row to rename, reorder, delete, change opacity or revisit its blend settings. These operations run locally without a generation. Each layer uses its original generated pixels, mask and color correction. Changes underneath can reveal a different background through the feathered edges.
+
+In **Layers**, undo and redo cover the last 50 layer changes, including adding or deleting a layer. Use the buttons or Command/Ctrl-Z and Shift-Command/Ctrl-Z. In **Edit**, these shortcuts act on the current brush strokes first. The layers and history live only in the current tab. Opening a different photo or refreshing clears them. **Save PNG** exports a flattened image of the visible stack including any pending preview, even when comparing against the original.
 
 ## Blend the edges
 
@@ -40,7 +46,7 @@ The browser resizes the generated crop to fit and copies RGB only where brush co
 
 Requires modern Node.js (tested on 24), a current browser, and a signed-in Codex CLI (tested on 0.179.0) or Antigravity CLI (tested on 1.6.0). No separate API key. Run `node server.mjs` and open the address printed in the terminal. Keep the session link private. For the macOS launcher, run `./build.sh` with Swift and the macOS command-line tools installed. Open the resulting `.build/Inpaint.app`. Quit the launcher from its Dock icon when done. The standalone Node command stays loopback-only. The launcher uses the optional network settings described below.
 
-Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Optionally pass an existing blue-circle PNG, Google result JPEG and reference PNG as the three arguments to replay edits without another request.
+Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Run `node Tests/layers.mjs` to verify layer editing with two overlapping synthetic patches. Optionally pass an existing blue-circle PNG, Google result JPEG and reference PNG as the three arguments to replay edits without another request.
 
 ## Open from another device
 
