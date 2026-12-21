@@ -67,6 +67,7 @@ try {
   const get = (path) => fetch(url.origin + path, { headers, signal: AbortSignal.timeout(15000) });
   assert.match(await (await get('/')).text(), /Inpaint/);
   for (const [file, marker] of [
+    ['/presets.js', 'Makeup'],
     ['/tour.js', 'startTour'],
     ['/language.js', '新手引导'],
   ]) {

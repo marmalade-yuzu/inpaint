@@ -307,17 +307,13 @@
           <div class="reference">
             <img alt="" draggable="false" />
             <div>
-              <label></label>
-              <select>
-                <option value="general">Use prompt</option>
-                <option value="face">Face</option>
-                <option value="body">Body shape</option>
-                <option value="outfit">Outfit</option>
-                <option value="pose">Pose</option>
-                <option value="style">Style</option>
-              </select>
+              <div class="row">
+                <label></label>
+                <button type="button" class="preset" aria-haspopup="dialog"></button>
+              </div>
+              <select></select>
             </div>
-            <button type="button">×</button>
+            <button class="removeReference" type="button">×</button>
           </div>
         </template>
         <h2 id="editHeading"><label for="prompt">Describe the edit</label></h2>
@@ -366,6 +362,21 @@
         </button>
       </div>
     </template>
+    <dialog id="presetEditor" aria-labelledby="presetTitle" aria-describedby="presetHelp">
+      <h2 id="presetTitle"></h2>
+      <p id="presetHelp">
+        This text goes with this reference when you generate. Add any extra requests in the main
+        description.
+      </p>
+      <label for="presetText">Reference prompt</label>
+      <textarea id="presetText" maxlength="1200" autofocus></textarea>
+      <div class="row">
+        <button id="presetReset">Reset</button>
+        <span class="spacer"></span>
+        <button id="presetCancel">Cancel</button>
+        <button id="presetDone" class="dark">Done</button>
+      </div>
+    </dialog>
     <dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
       <div id="spotlight" aria-hidden="true"></div>
       <section id="tourCard">

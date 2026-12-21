@@ -1,3 +1,4 @@
+import { presets, isGuided } from './presets.js';
 import { setupLanguage, t } from './language.js';
 import { startTour, refreshTour } from './tour.js';
 import { cropBounds, prepareBlend } from './pixels.js';
@@ -176,7 +177,52 @@ $('pairForm').onsubmit = async (e) => {
 };
 let references = [];
 let importing = false;
-const guided = () => references.some((r) => r.role !== 'general');
+function defaultPreset(role) {
+  return document.documentElement.lang === 'zh-CN' ? presets[role].zh : presets[role].en;
+}
+
+function referenceInput({ number, role, image, overrides }) {
+  return { number, role, image, instruction: overrides.get(role) ?? defaultPreset(role) };
+}
+
+const guided = () => references.some((ref) => isGuided(referenceInput(ref)));
+
+function editPreset(ref, update) {
+  const dialog = $('presetEditor');
+  const text = $('presetText');
+  const original = defaultPreset(ref.role);
+  $('presetTitle').textContent =
+    t('Reference {n}', ref.number) + ' · ' + t(presets[ref.role].label);
+  text.value = ref.overrides.get(ref.role) ?? original;
+  text.oninput = () => {
+    $('presetDone').disabled = !text.value.trim();
+    $('presetReset').disabled = text.value === original;
+  };
+  text.oninput();
+  $('presetReset').onclick = () => {
+    text.value = original;
+    text.oninput();
+  };
+  $('presetCancel').onclick = () => dialog.close();
+  $('presetDone').onclick = () => {
+    const value = text.value.trim();
+    if (value === original) ref.overrides.delete(ref.role);
+    else ref.overrides.set(ref.role, value);
+    update();
+    dialog.close();
+  };
+  dialog.onclose = () => {
+    if (dialog.open) return; // A new reference can open before the close event runs.
+    text.value = '';
+    text.oninput =
+      $('presetReset').onclick =
+      $('presetCancel').onclick =
+      $('presetDone').onclick =
+        null;
+    dialog.onclose = null;
+  };
+  dialog.showModal();
+}
 
 function referenceHints() {
   const hasRole = guided();
@@ -187,6 +233,11 @@ function referenceHints() {
     hint = 'Paint over the face. Leave hair outside the mask to keep it.';
   if (references.some((r) => r.role === 'body'))
     hint = 'Paint the original outline and leave room inside the mask for the new shape.';
+  if (references.some((r) => r.role === 'makeup'))
+    hint =
+      'Paint only where you want makeup, like the eyelids or lips. Use Face to change identity.';
+  if (references.some((r) => r.role === 'contacts'))
+    hint = 'Zoom in and paint just the irises. Keep the whites of the eyes outside the mask.';
   $('referenceHint').textContent = t(hint, references[0]?.number);
   $('prompt').placeholder = t(
     hasRole
@@ -210,12 +261,25 @@ function displayReferences() {
       const select = row.querySelector('select');
       label.textContent = t('Reference {n}', ref.number);
       select.id = label.htmlFor = 'role' + ref.number;
+      for (const [key, preset] of Object.entries(presets))
+        select.add(new Option(t(preset.label), key));
       select.value = ref.role;
-      select.onchange = () => {
+      const edit = row.querySelector('.preset');
+      edit.setAttribute('aria-label', t('Edit preset for Reference {n}', ref.number));
+      function update() {
         ref.role = select.value;
+        const changed = ref.overrides.has(ref.role);
+        edit.classList.toggle('custom', changed);
+        edit.textContent = t(changed ? 'Edited' : 'Edit preset');
+      }
+      update();
+      const refresh = () => {
+        update();
         referenceHints();
       };
-      const remove = row.querySelector('button');
+      select.onchange = refresh;
+      edit.onclick = () => editPreset(ref, refresh);
+      const remove = row.querySelector('.removeReference');
       remove.setAttribute('aria-label', t('Remove reference {n}', ref.number));
       remove.onclick = () => {
         references = references.filter((r) => r !== ref);
@@ -259,7 +323,7 @@ async function addReferences(files) {
         const number = [1, 2, 3].find((n) => !next.some((r) => r.number === n));
         const image = out.toDataURL('image/png').split(',')[1];
         if (!image) throw Error('Could not prepare that reference.');
-        next.push({ number, role: 'general', image, name: file.name });
+        next.push({ number, role: 'general', image, name: file.name, overrides: new Map() });
       } finally {
         photo.close();
       }
@@ -924,7 +988,7 @@ function clearDrop() {
 }
 window.ondragover = (e) => {
   e.preventDefault();
-  if ($('tour').open) return;
+  if (document.querySelector('dialog[open]')) return;
   const toReference = $('references').contains(e.target);
   stage.classList.toggle('over', !toReference);
   $('references').classList.toggle('over', toReference);
@@ -935,7 +999,7 @@ window.ondragleave = (e) => {
 window.ondrop = (e) => {
   e.preventDefault();
   clearDrop();
-  if ($('tour').open) return;
+  if (document.querySelector('dialog[open]')) return;
   if ($('references').contains(e.target)) addReferences(Array.from(e.dataTransfer.files));
   else openPhoto(e.dataTransfer.files[0]);
 };
@@ -1018,14 +1082,7 @@ function preview(out, box, selection, recovered = false) {
       ? []
       : references.map(({ number, role }) => ({
           number,
-          role: {
-            general: 'Use prompt',
-            face: 'Face',
-            body: 'Body shape',
-            pose: 'Pose',
-            style: 'Style',
-            outfit: 'Outfit',
-          }[role],
+          role: presets[role].label,
         }));
   const source = recovered ? 'Saved PNG' : provider.value === 'google' ? 'Google' : 'OpenAI';
   edgeTool = null;
@@ -1160,7 +1217,7 @@ $('generate').onclick = async () => {
         provider: provider.value,
         photo: crop(base, box),
         mask: crop(mask, box),
-        references: references.map(({ number, role, image }) => ({ number, role, image })),
+        references: references.map(referenceInput),
         prompt: $('prompt').value,
       }),
     });

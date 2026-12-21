@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
-import { pngHeader, roles } from './images.mjs';
+import { pngHeader } from './images.mjs';
+import { presets, isGuided } from './web/presets.js';
 import * as openai from './codex.mjs';
 import * as google from './antigravity.mjs';
 
@@ -14,6 +15,7 @@ const files = {
   '/style.css': 'style.css',
   '/app.js': 'app.js',
   '/language.js': 'language.js',
+  '/presets.js': 'presets.js',
   '/tour.js': 'tour.js',
   '/pixels.js': 'pixels.js',
 };
@@ -40,9 +42,18 @@ function decodeReferences(items = []) {
       ![1, 2, 3].includes(number) ||
       seen.has(number) ||
       typeof role !== 'string' ||
-      !Object.hasOwn(roles, role)
+      !Object.hasOwn(presets, role)
     )
       throw Error('Invalid reference number or role.');
+    const { instruction } = item;
+    if (
+      instruction !== undefined &&
+      (typeof instruction !== 'string' ||
+        !instruction.trim() ||
+        instruction.length > 1200 ||
+        instruction.includes('\0'))
+    )
+      throw Error('Enter a preset of 1 to 1,200 characters.');
     seen.add(number);
     const data = decode(image);
     const width = data.readUInt32BE(16),
@@ -56,7 +67,9 @@ function decodeReferences(items = []) {
       data.toString('ascii', 12, 16) !== 'IHDR'
     )
       throw Error('Invalid reference photo dimensions.');
-    return { number, role, image: data };
+    const ref = { number, role, image: data };
+    if (instruction !== undefined) ref.instruction = instruction.trim();
+    return ref;
   });
 }
 
@@ -130,7 +143,7 @@ export async function start(backend = openai, config = {}, googleBackend = googl
         return reply(400, e.message);
       }
       const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-      if (!prompt && !references.some((r) => r.role !== 'general'))
+      if (!prompt && !references.some(isGuided))
         return reply(400, 'Describe the edit or choose a reference role.');
       if (prompt.length > 1800) return reply(400, 'Keep the description under 1,801 characters.');
       const photo = decode(body.photo),

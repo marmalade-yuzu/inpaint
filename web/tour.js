@@ -35,8 +35,8 @@ function visibleSteps() {
       '#addReference',
       'Add a reference if you like',
       '按需添加参考图',
-      'Add up to three photos. Choose what to copy from each one, like a face, outfit or pose.',
-      '最多添加 3 张参考图。每张可以选择一种用途，例如脸部、服装或姿势。',
+      'Add up to three photos. Pick a role like Makeup or Outfit for each one. Use Edit preset to read or change its instructions.',
+      '最多添加 3 张参考图。每张可选择一种用途，比如妆容或服装。点“编辑预设”可以查看和修改提示词。',
     );
     add(
       '#prompt',

@@ -1,5 +1,5 @@
 // English is the source text and fallback. Never translate filenames, user
-// prompts, layer names or anything sent to a provider.
+// prompts or layer names. Presets have their own bilingual defaults.
 const zh = {
   'Quick tour': '新手引导',
   Skip: '跳过',
@@ -99,6 +99,25 @@ const zh = {
   'Optional · Add or drop up to 3 photos here.': '可选，最多添加或拖入 3 张参考图。',
   'Use prompt': '按描述使用',
   Face: '脸部',
+  Makeup: '妆容',
+  'Contact lenses': '美瞳',
+  Hairstyle: '发型',
+  'Hair color': '发色',
+  Accessories: '饰品',
+  Lighting: '光影',
+  'Color grading': '色调',
+  'Edit preset': '编辑预设',
+  'Edit preset for Reference {n}': '编辑参考图 {n} 的预设',
+  Edited: '已修改',
+  'Reference prompt': '参考图提示词',
+  Reset: '恢复默认',
+  'This text goes with this reference when you generate. Add any extra requests in the main description.':
+    '生成时会把这段提示词和这张参考图一起发送。其他要求可以写在主界面的修改描述里。',
+  'Paint only where you want makeup, like the eyelids or lips. Use Face to change identity.':
+    '只涂想改妆的部位，比如眼皮或嘴唇。想换长相时再选“脸部”。',
+  'Zoom in and paint just the irises. Keep the whites of the eyes outside the mask.':
+    '放大后只涂虹膜，避开眼白。',
+  'Enter a preset of 1 to 1,200 characters.': '提示词长度应为 1 到 1200 个字符。',
   'Body shape': '体型',
   Outfit: '服装',
   Pose: '姿势',

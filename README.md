@@ -51,10 +51,22 @@ Click **Quick tour** at the top to replay it. On a small screen, tap the play ic
 
 Choose **Add** under **Reference photos** or drop up to three photos there. Dropping a photo on the main canvas opens a new photo to edit.
 
-- **Face** — Paint the face. Leave hair outside the mask to keep it.
-- **Body shape** — Cover the old outline and leave room for the new one.
-- **Outfit**, **Pose** or **Style** — Choose what to copy. A description is optional when you pick a role.
-- **Use prompt** — Say which detail you want. Try “Use the coat from Reference 1. Keep the original pose.”
+Pick one role for each photo. You can combine them. For example, choose **Face** for Reference 1, **Makeup** for Reference 2 and **Outfit** for Reference 3. Paint all the areas you want to change.
+
+- **Makeup** copies the makeup and asks the AI to keep your features, skin texture and expression. For lipstick alone, paint just the lips.
+- **Face** changes who the person looks like. Leave hair outside the mask to keep it.
+- **Contact lenses** copies the iris color and pattern. Zoom in and paint the irises, leaving the whites untouched.
+- **Hairstyle** changes the cut or shape. **Hair color** changes the color and keeps the cut.
+- **Body shape** changes the outline. Cover the old outline and leave room for the new one.
+- **Outfit**, **Accessories** and **Pose** copy clothing, items like earrings, or the way someone stands or sits.
+- **Lighting** copies light and shadow. **Color grading** copies colors and contrast. **Style** copies the overall look and materials.
+- **Use prompt** lets you say what to copy. Try “Use the coat from Reference 1. Keep the original pose.”
+
+### Read or change a preset
+
+Click **Edit preset** beside a reference to see the instructions for that photo. Change the text and click **Done**. Click **Edited** to open it again. Choose **Reset**, then **Done** to restore the default. **Cancel** or **Esc** keeps your last saved text.
+
+Inpaint keeps changes separately for each photo and role until you remove the reference, open another photo or reload the page. Defaults follow the interface language. Your text stays as typed. Both providers get the selected instructions along with any main description when you generate. Editing a preset uses no credits. You can leave the main description blank if you choose a specific role or write your own preset.
 
 Remove references you no longer need. Each edit sends the full frame of each attached reference, resized to at most 1,024 pixels on the long side. Results can vary.
 
@@ -122,5 +134,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs` and `node Tests/tour.mjs`. These tests use simulated edits.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses a mock account. It does not test live image generation.

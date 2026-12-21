@@ -501,7 +501,7 @@ dialog button.dark {
 .reference {
   margin-top: 10px;
   display: grid;
-  grid-template-columns: 54px 1fr 30px;
+  grid-template-columns: 54px minmax(0, 1fr) 30px;
   align-items: center;
   gap: 10px;
 }
@@ -528,7 +528,48 @@ dialog button.dark {
   font: inherit;
   font-size: 13px;
 }
-.reference button {
+.reference .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.reference .preset {
+  font-size: 12px;
+  padding: 2px 4px;
+  margin-bottom: 4px;
+  color: #515757;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.reference .custom {
+  color: #a3311e;
+  background: #fff0eb;
+}
+#presetEditor {
+  width: min(470px, 94vw);
+  padding: clamp(15px, 4vw, 24px);
+}
+#presetEditor p {
+  color: #555958;
+  line-height: 1.5;
+  margin: 10px 0 18px;
+}
+#presetEditor label {
+  font-weight: 600;
+}
+#presetText {
+  width: 100%;
+  height: clamp(130px, 28dvh, 200px);
+  margin: 8px 0 16px;
+}
+#presetEditor .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#presetDone {
+  width: auto;
+  margin: 0;
+}
+.reference .removeReference {
   font-size: 21px;
   color: var(--muted);
   font-weight: 400;

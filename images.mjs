@@ -1,22 +1,14 @@
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { presets } from './web/presets.js';
 
 export const pngHeader = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-export const roles = {
-  general: 'Use as visual guidance for the requested change.',
-  face: 'Match the facial identity and features of the reference. Keep the target head angle, expression, hairstyle and lighting unless asked otherwise.',
-  body: 'Match the reference body proportions and silhouette. Keep the original pose, face, outfit and camera angle unless asked otherwise. Adapt the garment fit naturally.',
-  outfit:
-    'Use the reference clothing, fitted to the target person. Keep their identity and body proportions.',
-  pose: 'Use the reference pose while preserving the target identity and clothing.',
-  style: 'Use the visual style and materials of the reference for the masked region.',
-};
-
 export function directions(references, prompt) {
   const guide = references.map(
-    ({ number, role }, i) => `Attached image ${i + 3} is Reference ${number}. ${roles[role]}`,
+    ({ number, role, instruction }, i) =>
+      `Attached image ${i + 3} is Reference ${number}. ${instruction ?? presets[role].en}`,
   );
   return [
     'Edit the first attached photo. The second image is a spatial guide only: white indicates editable pixels, black is protected.',
