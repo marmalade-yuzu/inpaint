@@ -23,6 +23,24 @@
         >Inpaint
       </div>
       <span class="spacer"></span>
+      <select class="language" aria-label="Language">
+        <option value="en" lang="en">English</option>
+        <option value="zh-CN" lang="zh-CN">简体中文</option>
+      </select>
+      <button id="manualButton" aria-label="Manual" title="Manual">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 6C8 3 5 4 2 4v15c3 0 6-1 10 2 4-3 7-2 10-2V4c-3 0-6-1-10 2Zm0 0v15" /></svg
+        ><span>Manual</span>
+      </button>
       <button id="devices" hidden>Devices</button>
       <button id="account" class="plain" title="Check ChatGPT sign-in through Codex">
         <i></i><span>Checking sign-in…</span>
@@ -182,18 +200,8 @@
           <h2 id="maskTitle">Mask</h2>
           <button id="autoBlend" hidden>Auto</button>
           <span class="spacer"></span>
-          <button
-            id="undo"
-            title="Undo stroke (⌘Z)"
-            aria-label="Undo stroke"
-            data-icon="undo"
-          ></button>
-          <button
-            id="redo"
-            title="Redo stroke (⇧⌘Z)"
-            aria-label="Redo stroke"
-            data-icon="redo"
-          ></button>
+          <button id="undo" title="Undo stroke" aria-label="Undo stroke" data-icon="undo"></button>
+          <button id="redo" title="Redo stroke" aria-label="Redo stroke" data-icon="redo"></button>
           <button id="clear">Clear</button>
         </div>
         <div id="painting">
@@ -357,6 +365,19 @@
         </button>
       </div>
     </template>
+    <dialog id="manual" aria-labelledby="manualTitle">
+      <div class="row">
+        <h2 id="manualTitle">Manual</h2>
+        <span class="spacer"></span
+        ><select class="language" aria-label="Language">
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+        </select>
+        <form method="dialog"><button aria-label="Close" title="Close">×</button></form>
+      </div>
+      <select id="chapter" aria-label="Go to section"></select>
+      <article id="instructions"></article>
+    </dialog>
     <dialog id="sharing" aria-labelledby="sharingTitle">
       <h2 id="sharingTitle">Connect another device</h2>
       <p>For encrypted access, open this link on a device signed into your Tailscale account.</p>
@@ -375,11 +396,15 @@
       <form method="dialog"><button class="dark">Done</button></form>
     </dialog>
     <dialog id="pairing" aria-labelledby="pairTitle">
-      <h2 id="pairTitle">Pair with Inpaint</h2>
-      <p>
-        On the Mac, open Inpaint and select <strong>Devices</strong>. Enter the eight-digit code
-        shown there.
-      </p>
+      <div class="row">
+        <h2 id="pairTitle">Pair with Inpaint</h2>
+        <span class="spacer"></span
+        ><select class="language" aria-label="Language">
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+        </select>
+      </div>
+      <p>On the Mac, open Inpaint and select Devices. Enter the eight-digit code shown there.</p>
       <form id="pairForm">
         <input
           id="pairInput"

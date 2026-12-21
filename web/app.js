@@ -1,3 +1,5 @@
+import { setupLanguage, t } from './language.js';
+import { showManual } from './manual.js';
 import { cropBounds, prepareBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,8 +65,12 @@ function canvas(w, h) {
   c.height = h;
   return c;
 }
+let errorText = '',
+  pairError = '',
+  progressText = 'Connecting';
 function message(text = '') {
-  $('error').textContent = text;
+  errorText = text;
+  $('error').textContent = t(text);
   $('error').hidden = !text;
 }
 async function request(path, options = {}) {
@@ -82,19 +88,10 @@ if (sessionStorage.getItem('inpaint-provider') === 'google') provider.value = 'g
 let connection = 0;
 async function connect() {
   const current = ++connection;
-  const isGoogle = provider.value === 'google';
-  const account = $('account');
   ready = false;
+  $('account').disabled = true;
+  updateAccount();
   controls();
-  account.disabled = true;
-  account.className = 'plain';
-  account.lastElementChild.textContent = 'Checking sign-in…';
-  account.title = isGoogle
-    ? 'Check Google sign-in through Antigravity'
-    : 'Check ChatGPT sign-in through Codex';
-  $('privacy').textContent = isGoogle
-    ? 'Generating sends the crop, mask and attached references to Google through Antigravity. Google usage limits apply.'
-    : 'Generating sends the crop, mask and attached references to OpenAI using your ChatGPT allowance.';
   try {
     await request('/ready?provider=' + provider.value);
     if (current !== connection) return;
@@ -104,14 +101,31 @@ async function connect() {
     if (current !== connection) return;
     message(e.message);
   }
-  account.className = ready ? 'good' : 'bad';
-  account.lastElementChild.textContent = ready
-    ? isGoogle
-      ? 'Google connected'
-      : 'ChatGPT connected'
-    : 'Reconnect';
-  account.disabled = false;
+  $('account').disabled = false;
+  updateAccount();
   controls();
+}
+function updateAccount() {
+  const account = $('account');
+  const google = provider.value === 'google';
+  account.className = account.disabled ? 'plain' : ready ? 'good' : 'bad';
+  account.lastElementChild.textContent = t(
+    account.disabled
+      ? 'Checking sign-in…'
+      : ready
+        ? google
+          ? 'Google connected'
+          : 'ChatGPT connected'
+        : 'Reconnect',
+  );
+  account.title = t(
+    google ? 'Check Google sign-in through Antigravity' : 'Check ChatGPT sign-in through Codex',
+  );
+  $('privacy').textContent = t(
+    google
+      ? 'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
+      : 'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
+  );
 }
 provider.onchange = () => {
   sessionStorage.setItem('inpaint-provider', provider.value);
@@ -150,11 +164,11 @@ $('pairForm').onsubmit = async (e) => {
     sessionStorage.setItem('inpaint-session', token);
     headers.authorization = 'Bearer ' + token;
     $('pairInput').value = '';
-    $('pairError').textContent = '';
+    $('pairError').textContent = pairError = '';
     $('pairing').close();
     await connect();
   } catch (e) {
-    $('pairError').textContent = e.message;
+    $('pairError').textContent = t((pairError = e.message));
   } finally {
     $('pairButton').disabled = false;
   }
@@ -166,19 +180,21 @@ const guided = () => references.some((r) => r.role !== 'general');
 function referenceHints() {
   const hasRole = guided();
   let hint = 'Optional · Add or drop up to 3 photos here.';
-  if (references.length)
-    hint = 'Choose a role or mention Reference ' + references[0].number + ' in the prompt.';
+  if (references.length) hint = 'Choose a role or mention Reference {n} in the prompt.';
   if (hasRole) hint = 'The prompt is optional with a role selected.';
   if (references.some((r) => r.role === 'face'))
     hint = 'Paint over the face. Leave hair outside the mask to keep it.';
   if (references.some((r) => r.role === 'body'))
     hint = 'Paint the original outline and leave room inside the mask for the new shape.';
-  $('referenceHint').textContent = hint;
-  $('prompt').placeholder = hasRole
-    ? 'Optional details, such as “keep the original lighting”…'
-    : references.length
-      ? 'Use the jacket from Reference ' + references[0].number + '…'
-      : 'Remove the object and fill in the background…';
+  $('referenceHint').textContent = t(hint, references[0]?.number);
+  $('prompt').placeholder = t(
+    hasRole
+      ? 'Optional details, such as “keep the original lighting”…'
+      : references.length
+        ? 'Use the jacket from Reference {n}…'
+        : 'Remove the object and fill in the background…',
+    references[0]?.number,
+  );
   controls();
 }
 
@@ -191,7 +207,7 @@ function displayReferences() {
       img.alt = ref.name;
       const label = row.querySelector('label');
       const select = row.querySelector('select');
-      label.textContent = 'Reference ' + ref.number;
+      label.textContent = t('Reference {n}', ref.number);
       select.id = label.htmlFor = 'role' + ref.number;
       select.value = ref.role;
       select.onchange = () => {
@@ -199,7 +215,7 @@ function displayReferences() {
         referenceHints();
       };
       const remove = row.querySelector('button');
-      remove.setAttribute('aria-label', 'Remove reference ' + ref.number);
+      remove.setAttribute('aria-label', t('Remove reference {n}', ref.number));
       remove.onclick = () => {
         references = references.filter((r) => r !== ref);
         displayReferences();
@@ -297,15 +313,17 @@ function edgeControls() {
   $('edgeRedo').disabled = !enabled || !target.redo?.length;
   $('edgeOptions').hidden = !edgeTool;
   $('edgePx').textContent = $('edgeSize').value + ' px';
-  $('edgeHint').textContent = showBefore
-    ? 'Switch back to the edited view to paint.'
-    : !enabled && layerMode
-      ? 'Show the selected layer and raise opacity to paint.'
-      : edgeTool === 'eraseEdge'
-        ? 'Brush over a correction to restore the regular feather.'
-        : edgeTool
-          ? 'Paint over ghost outlines inside the mask. Hold Space to pan.'
-          : 'Original showing through? Brush with Keep edit to remove feather locally.';
+  $('edgeHint').textContent = t(
+    showBefore
+      ? 'Switch back to the edited view to paint.'
+      : !enabled && layerMode
+        ? 'Show the selected layer and raise opacity to paint.'
+        : edgeTool === 'eraseEdge'
+          ? 'Brush over a correction to restore the regular feather.'
+          : edgeTool
+            ? 'Paint over ghost outlines inside the mask. Hold Space to pan.'
+            : 'Original showing through? Brush with Keep edit to remove feather locally.',
+  );
 }
 for (const id of ['keepEdge', 'eraseEdge']) {
   $(id).onclick = () => {
@@ -377,7 +395,7 @@ function controls() {
   document.querySelector('aside').classList.toggle('layerMode', layerMode);
   $('modes').hidden = !loaded;
   $('layersMode').disabled = !!result || busy || importing;
-  $('layersMode').title = result ? 'Keep or discard this preview first' : 'Manage kept edits';
+  $('layersMode').title = t(result ? 'Keep or discard this preview first' : 'Manage kept edits');
   $('editMode').disabled = importing;
   $('layerCount').textContent = layers.length;
   $('layers').hidden = $('layersTip').hidden = !layerMode;
@@ -394,13 +412,13 @@ function controls() {
   const recovered = !!result && latest.recovered;
   document.querySelector('aside').classList.toggle('recovering', recovered);
   $('maskRow').hidden = layerMode && !current;
-  $('maskTitle').textContent = result || layerMode ? 'Blend edges' : 'Mask';
+  $('maskTitle').textContent = t(result || layerMode ? 'Blend edges' : 'Mask');
   $('painting').hidden = !!result || layerMode;
   $('blending').hidden = $('autoBlend').hidden = !(result || current);
   $('apply').hidden = !result;
   $('views').hidden = !(result || (layerMode && layers.length));
-  $('before').textContent = layerMode ? 'Original' : 'Before';
-  $('after').textContent = layerMode ? 'Composite' : 'After';
+  $('before').textContent = t(layerMode ? 'Original' : 'Before');
+  $('after').textContent = t(layerMode ? 'Composite' : 'After');
   $('undo').hidden = $('redo').hidden = !!result;
   $('recover').hidden = !loaded || !!result;
   $('recover').disabled = busy || importing;
@@ -413,11 +431,11 @@ function controls() {
     importing ||
     !hasMask ||
     (!guided() && !$('prompt').value.trim());
-  $('action').textContent = result ? 'Generate again' : 'Generate edit';
+  $('action').textContent = t(result ? 'Generate again' : 'Generate edit');
   $('undo').disabled = locked || !edits.length;
   $('redo').disabled = locked || !future.length;
   $('clear').disabled = busy || (!result && !hasMask);
-  $('clear').textContent = result ? 'Discard' : 'Clear';
+  $('clear').textContent = t(result ? 'Discard' : 'Clear');
   $('apply').disabled = $('match').disabled = busy;
   if (!result) latest = null;
   $('loading').hidden = !busy;
@@ -472,7 +490,7 @@ function render() {
     ctx.strokeStyle = (refining ? edgeTool === 'eraseEdge' : erase) ? '#fff' : '#ff9379';
     ctx.stroke();
   }
-  $('fit').textContent = zoom === 1 ? 'Fit' : Math.round(scale * 100) + '%';
+  $('fit').textContent = zoom === 1 ? t('Fit') : Math.round(scale * 100) + '%';
 }
 new ResizeObserver(render).observe(stage);
 function magnify(f, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
@@ -698,6 +716,15 @@ function stepHistory(from, to) {
 $('historyUndo').onclick = () => stepHistory(historyBack, historyForward);
 $('historyRedo').onclick = () => stepHistory(historyForward, historyBack);
 
+function layerLabel(layer) {
+  return (
+    layer.name ||
+    layer.roles
+      .map(({ number, role }) => t('Reference {n}', number) + ' · ' + t(role))
+      .join(', ') ||
+    t(layer.source) + ' ' + layer.id
+  );
+}
 function keepLayer() {
   if (!originalPhoto) {
     originalPhoto = canvas(base.width, base.height);
@@ -707,7 +734,8 @@ function keepLayer() {
   const id = nextLayer++;
   const layer = {
     id,
-    name: prompt.slice(0, 80) || source + ' ' + id,
+    name: prompt.slice(0, 80),
+    roles: latest.roles,
     prompt,
     source,
     box,
@@ -755,28 +783,28 @@ function refreshLayers() {
       row.classList.toggle('active', layer === current);
       row.classList.toggle('muted', !layer.visible);
       const eye = row.querySelector('.visibility');
-      eye.title = (layer.visible ? 'Hide ' : 'Show ') + layer.name;
+      eye.title = t(layer.visible ? 'Hide {n}' : 'Show {n}', layerLabel(layer));
       eye.setAttribute('aria-label', eye.title);
       eye.onclick = () => updateLayer(layer, { visible: !layer.visible });
       const button = row.querySelector('.selectLayer');
       button.setAttribute('aria-pressed', String(layer === current));
-      button.title = layer.name;
+      button.title = layerLabel(layer);
       button.onclick = () => {
         selected = layer.id;
         refreshLayers();
         controls();
       };
       row.querySelector('img').src = layer.thumb;
-      row.querySelector('strong').textContent = layer.name;
+      row.querySelector('strong').textContent = layerLabel(layer);
       row.querySelector('small').textContent =
-        layer.source + ' · ' + (layer.visible ? layer.opacity + '%' : 'Hidden');
+        t(layer.source) + ' · ' + (layer.visible ? layer.opacity + '%' : t('Hidden'));
       return row;
     }),
   );
   if (!current) return;
-  $('layerName').value = current.name;
+  $('layerName').value = layerLabel(current);
   $('layerPrompt').textContent = current.prompt;
-  $('layerPrompt').hidden = !current.prompt || current.name === current.prompt;
+  $('layerPrompt').hidden = !current.prompt || layerLabel(current) === current.prompt;
   $('layerUp').disabled = current === layers.at(-1);
   $('layerDown').disabled = current === layers[0];
   $('opacity').value = current.opacity;
@@ -786,9 +814,11 @@ function refreshLayers() {
   $('inset').value = current.inset;
   $('match').checked = current.match;
   blendLabels();
-  $('blendHelp').textContent = current.visible
-    ? 'These adjustments affect only the selected layer.'
-    : 'Show this layer to see your adjustments.';
+  $('blendHelp').textContent = t(
+    current.visible
+      ? 'These adjustments affect only the selected layer.'
+      : 'Show this layer to see your adjustments.',
+  );
 }
 
 function updateLayer(layer, changes, previewOnly = false) {
@@ -815,9 +845,9 @@ $('layerDelete').onclick = () => {
 $('layerName').onchange = (e) => {
   const layer = activeLayer();
   if (!layer) return;
-  const name = e.target.value.trim() || layer.name;
+  const name = e.target.value.trim() || layerLabel(layer);
   e.target.value = name;
-  if (name !== layer.name) updateLayer(layer, { name });
+  if (name !== layerLabel(layer)) updateLayer(layer, { name });
 };
 function adjustLayer(e) {
   const opacity = Number($('opacity').value);
@@ -838,7 +868,7 @@ window.onbeforeunload = (e) => {
 };
 async function openPhoto(file) {
   if (!file || job || importing || edgeStroke) return;
-  if (unsaved() && !confirm('Open another photo and discard unsaved edits?')) return;
+  if (unsaved() && !confirm(t('Open another photo and discard unsaved edits?'))) return;
   importing = true;
   controls();
   try {
@@ -979,19 +1009,37 @@ function preview(out, box, selection, recovered = false) {
     portrait ? 96 : 12,
     Math.round(blend.depth * (portrait ? 0.32 : 0.035)),
   );
-  const prompt = recovered
-    ? ''
-    : $('prompt').value.trim() ||
-      references.map((r) => 'Reference ' + r.number + ' · ' + r.role).join(', ');
+  const prompt = recovered ? '' : $('prompt').value.trim();
+  const roles =
+    recovered || prompt
+      ? []
+      : references.map(({ number, role }) => ({
+          number,
+          role: {
+            general: 'Use prompt',
+            face: 'Face',
+            body: 'Body shape',
+            pose: 'Pose',
+            style: 'Style',
+            outfit: 'Outfit',
+          }[role],
+        }));
   const source = recovered ? 'Saved PNG' : provider.value === 'google' ? 'Google' : 'OpenAI';
   edgeTool = null;
-  latest = { blend, box, recovered, recommended, prompt, source, strokes: [], redo: [] };
+  latest = { blend, box, recovered, recommended, prompt, roles, source, strokes: [], redo: [] };
   result = out;
   setBlendLimits(blend.depth);
-  $('blendHelp').textContent = recovered
-    ? 'Blending the differences between the two photos locally. No images are uploaded.'
-    : 'Feather softens the edge. Inset brings back the original along the border. Both stay inside the mask.';
+  previewHint();
   autoBlend();
+}
+
+function previewHint() {
+  const { recovered } = latest;
+  $('blendHelp').textContent = t(
+    recovered
+      ? 'Blending the differences between the two photos locally. No images are uploaded.'
+      : 'Feather softens the edge. Inset brings back the original along the border. Both stay inside the mask.',
+  );
 }
 
 async function merge(blob, box, signal) {
@@ -1091,13 +1139,13 @@ $('generate').onclick = async () => {
   message();
   job = new AbortController();
   const { signal } = job;
-  $('progress').textContent = 'Preparing the crop';
+  $('progress').textContent = t((progressText = 'Preparing the crop'));
   controls();
   render();
   const timer = setInterval(async () => {
     try {
       const text = await (await request('/status', { signal })).text();
-      if (text) $('progress').textContent = text;
+      if (text) $('progress').textContent = t((progressText = text));
     } catch {}
   }, 1600);
   try {
@@ -1140,7 +1188,7 @@ $('save').onclick = () => {
   }, 'image/png');
 };
 window.onkeydown = (e) => {
-  if ($('pairing').open || $('sharing').open) return;
+  if (document.querySelector('dialog[open]')) return;
   if (e.target.tagName === 'SELECT' || e.target.id === 'layerName') return;
   if (e.target.tagName === 'TEXTAREA') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();
@@ -1191,5 +1239,16 @@ window.onblur = () => {
   space = false;
   controls();
 };
-controls();
+$('manualButton').onclick = showManual;
+setupLanguage(() => {
+  message(errorText);
+  $('pairError').textContent = t(pairError);
+  $('progress').textContent = t(progressText);
+  updateAccount();
+  displayReferences();
+  if (layerMode) refreshLayers();
+  if (latest) previewHint();
+  if ($('manual').open) showManual();
+  render();
+});
 connect();

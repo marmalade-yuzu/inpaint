@@ -1,91 +1,105 @@
 # Inpaint
 
-Paint a mask, edit with your own ChatGPT or Google account and blend the result in your browser. Inpaint runs a small server on your computer. You can use it without Git, an API key or a shared server.
+**English** · [简体中文](README.zh-CN.md)
 
-## Windows quick start
+Change part of a photo. Paint over the area you want to edit, describe the change and save the result. Inpaint keeps the rest of the photo in place.
 
-1. [Download Inpaint for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) and choose **Extract All**. The release includes Node.js and its license. The GitHub source ZIP requires a separate Node.js installation.
-2. Install **one** of the following command-line tools on the same PC and sign in with your own account. Use the native Windows installer for the tool you choose. A browser or desktop app login alone may not sign in the CLI.
-   - For [OpenAI Codex CLI](https://developers.openai.com/codex/cli/), run `codex login` in PowerShell and choose ChatGPT. Check with `codex login status`.
-   - For [Google Antigravity CLI](https://antigravity.google/docs/getting-started/), run `agy login` in PowerShell. Check with `agy usage --json`.
-3. Open the extracted folder and double-click **Start Inpaint.cmd**. Leave the terminal open. If the browser stays closed, copy the full private link printed in the terminal into your browser. Keep that link to yourself.
-4. Select the matching **Provider** above **Generate edit**. OpenAI is selected on first launch. If you only installed Antigravity, switch to Google. Restart Inpaint if you just installed a CLI and it cannot find it.
+[Download for Windows x64](https://github.com/marmalade-yuzu/inpaint/releases/latest/download/Inpaint-Windows-x64.zip) · [Download source for Mac or Linux](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip)
 
-Press Ctrl+C in the terminal to stop. This launcher listens on this computer only. Each friend runs their own copy. The project owner’s computer can be offline.
+## Set up on Windows
 
-## macOS, Linux and source downloads
+1. Download the Windows ZIP above. Right-click it and choose **Extract All**. This ZIP includes Node.js. You don’t need Git.
+2. Install one of the tools below on this PC. Open PowerShell and run its login command. Signing in to a website alone may leave the tool signed out.
+3. In the extracted folder, double-click **Start Inpaint.cmd**. Keep the window open. If your browser stays closed, copy the full link from that window into your browser. Keep this link private.
+4. Pick the same service under **Provider**. If you installed only Google’s tool, switch from OpenAI to Google.
+5. Save your work before you stop. Press **Ctrl+C** in the terminal to stop the server.
 
-Install [Node.js 24](https://nodejs.org/en/download) and one of the CLIs above for your OS. Download and extract the [source ZIP](https://github.com/marmalade-yuzu/inpaint/archive/refs/heads/master.zip), open a terminal in the folder containing `server.mjs`, and run `node server.mjs --open`. No npm install is needed to run Inpaint. See below for the optional macOS app.
+## Choose one AI service
 
-## Before generating
+- **ChatGPT** — Install [Codex CLI](https://developers.openai.com/codex/cli/). Run `codex login` and choose ChatGPT. Check your login with `codex login status`.
+- **Google** — Install [Antigravity CLI](https://antigravity.google/docs/getting-started/). Run `agy login`. Check your account with `agy usage --json`. Google chooses the image model.
 
-This is an independent editor. Image generation depends on your account, provider limits and compatible CLI versions. Provider updates can change support. Inpaint sends your selected crop, mask, prompt and any references through the chosen CLI. A large selection can include the entire photo. The provider may retain files and logs. You can edit masks, adjust edges and export locally. Only generation requests an AI edit.
+Use your own account. No API key is needed. Your account must support image generation. This independent app relies on the installed tools, which can change over time.
 
-## Edit a photo
+## Set up on Mac or Linux
 
-Choose a photo, paint the area in coral and describe what should appear there. Select **Generate edit** and compare **Before** and **After**. **Save PNG** downloads the edited version at the original dimensions. **Keep as layer & paint again** adds the edit to the layer stack and starts a new mask. **Discard** goes back to the mask. Closing or refreshing the tab loses unsaved work.
+1. Install [Node.js 24](https://nodejs.org/en/download) and sign in to one tool above.
+2. Download and extract the source ZIP. Open a terminal in the folder that contains `server.mjs`.
+3. Run `node server.mjs --open`. Keep the terminal open. Press **Ctrl+C** to stop. No npm install is needed.
 
-Use B and E to switch between brush and eraser, brackets to change size, Command-Z to undo a stroke and Shift-Command-Z to redo. Scroll to zoom, hold Space and drag to pan, and click the zoom percentage to fit. Turn off **Match surrounding color** to compare the uncorrected patch without another generation.
+## Change the language
 
-## Layers and undo
+Use the menu at the top to choose **English** or **简体中文**. Inpaint starts in your browser’s language if supported. It remembers your choice in this tab. Switching keeps your photo, mask, prompt and layers. Open **Manual** to read this guide offline.
 
-Keep an edit for each area you want to control separately. Only kept edits become layers. **Generate again** replaces the pending preview. A new generation uses the visible composite as its source. Choose **Layers** to compare **Original** and **Composite** without losing an unfinished mask. The top row draws last. The eye toggles visibility. Select a row to rename, reorder, delete, change opacity or revisit its blend settings. These operations run locally without a generation. Each layer uses its original generated pixels, mask and color correction. Changes underneath can reveal a different background through the feathered edges.
+## Make your first edit
 
-In **Layers**, undo and redo cover the last 50 layer changes, including adding or deleting a layer. Use the buttons or Command/Ctrl-Z and Shift-Command/Ctrl-Z. In **Edit**, these shortcuts act on the current brush strokes first. The layers and history live only in the current tab. Opening a different photo or refreshing clears them. **Save PNG** exports a flattened image of the visible stack including any pending preview, even when comparing against the original.
+1. Choose **Open photo** or drop a JPEG, PNG or WebP on the canvas.
+2. Use **Brush** to paint the area in red. This is your mask. Use **Eraser** to remove extra marks.
+3. Under **Describe the edit**, try “Remove the bag and fill in the grass.” Select **Generate edit**.
+4. Compare **Before** and **After**. **Discard** takes you back to the mask. **Generate again** replaces the preview and uses your account again.
+5. Select **Save PNG** to download a copy at the original size. To change another area, choose **Keep as layer & paint again**.
 
-## Blend the edges
+**Save before you refresh, close the tab or open another photo.** These actions clear the layers and history. The PNG is one flat image. It includes the visible layers and the current preview, even while you look at Before. It does not store layers or camera details.
 
-After generation, **Blend edges** appears above the reference list. **Feather** fades from the original into the edit over the chosen number of original-image pixels. **Inset** pulls the edit inward, restoring original hair, skin or fabric along the edge. **Match surrounding color** also compensates for local color differences near the seam. These controls work inside the mask. **Auto** resets the sliders, with a wider default for face edits. Use zero for both sliders and turn off color matching to see the hard cut. All adjustments start from the same unblended pixels and run in the browser without another generation.
+## Use reference photos
 
-If a wider feather brings back a silhouette from the original photo, set **Feather** for the background and choose **Local feather → Keep edit**. Paint over the ghost outline. The inner circle restores the generated pixels with zero feather and inset. The outer ring eases back into your regular blend. Keep the outer ring in the background when possible. **Erase** removes the local correction. Hold Space to pan. The brush works on a preview and on visible layers, stays inside the original selection and respects layer opacity. Use the local undo buttons during preview or layer history after keeping the edit.
+Choose **Add** under **Reference photos** or drop up to three photos there. Dropping a photo on the main canvas opens a new photo to edit.
 
-To fix an older edit, save the PNG first. Open the same unedited original in a fresh tab and select **Blend saved PNG…** under the brush controls. Choose the same-size PNG exported from Inpaint. The editor infers the region from differing pixels, so use the same browser and avoid resizing, re-encoding or other edits. Check the preview and save a new PNG. Recovery cannot reconstruct the original brush strokes or the unmasked AI output.
+- **Face** — Paint the face. Leave hair outside the mask to keep it.
+- **Body shape** — Cover the old outline and leave room for the new one.
+- **Outfit**, **Pose** or **Style** — Choose what to copy. A description is optional when you pick a role.
+- **Use prompt** — Say which detail you want. Try “Use the coat from Reference 1. Keep the original pose.”
 
-## Choose a provider
+Remove references you no longer need. Each edit sends the full frame of each attached reference, resized to at most 1,024 pixels on the long side. Results can vary.
 
-Select **Provider** above **Generate edit**. Inpaint remembers your selection in this tab. Changing providers checks the selected sign-in and keeps the mask, references and prompt. An error never sends the edit to another service.
+## Fix a hard edge or a ghost outline
 
-- **OpenAI · GPT Image** is the default. It requires Codex signed in with ChatGPT.
-- **Google · Antigravity** uses the signed-in Antigravity CLI on your computer. Check the account with `agy usage --json`. If needed, run `agy login` on the Mac. Google chooses the built-in image model. Inpaint cannot pin or verify its version. The Google helper runs in a temporary workspace with terminal, MCP and URL operations denied. Antigravity may retain the conversation and image artifacts.
+Under **Blend edges**, try **Auto** first. You can change these settings without another AI request.
 
-Both options use the same selection, reference controls and local PNG export. Selecting a provider checks availability without submitting photos. **Generate edit** sends the crop, mask, attached reference frames and instructions to that provider. Anyone authorized to use the editor can use either connected account. Review paired devices before sharing access.
+- **Feather** softens the edge inside the mask. Increase it if you see a sharp seam.
+- **Inset** brings back some of the original along the edge. Try it if hair or clothing looks cut off.
+- **Match surrounding color** helps the edit match nearby colors.
+- If an old arm shows through, keep the feather that looks good on the background. Under **Local feather**, choose **Keep edit** and paint over the old arm. The inner circle restores the edit. The outer ring blends it in. Use **Erase** to undo part of the correction.
 
-## Reference photos
+To fix an older result, open the same original photo and choose **Blend saved PNG…**. Select the PNG you saved from Inpaint. It must still be the same size. Inpaint compares the two images on your device. It can’t recover the original brush strokes or missing details.
 
-1. Open the photo to edit and paint the area that may change.
-2. Under **Reference photos**, choose **Add** or drop up to three images into that section. Dropping a file on the main canvas opens it as a new target.
-3. Choose **Face**, **Body shape**, **Outfit**, **Pose** or **Style** for each reference. Add a prompt if you want finer control. With **Use prompt**, describe the feature you want from the numbered photo.
-4. Select **Generate edit** and compare the result. Reference matching is generative, so identity and proportions can vary.
+## Work with layers
 
-For a face edit, mask the facial features and keep the hair outside the selection if you want it unchanged. For a body shape edit, include the existing silhouette and enough room for the intended outline. You can combine roles, for example “Use the face from Reference 1 and proportions from Reference 2. Keep the pose and outfit.”
+Keep each area on its own layer. For example, keep a face edit before changing a jacket. The next AI edit uses the image made from all visible layers.
 
-Each reference is resized locally to at most 1,024 pixels on its longest side. The full reference frame accompanies each generation until you remove it or open a new target. Cropping sensitive details before attaching a reference limits what gets sent. Use Tailscale for encrypted access from another device.
+Open **Layers**. Click the eye to hide or show a layer. Select the row to rename, move, delete or adjust it. Higher layers cover lower ones. **Opacity** controls how much shows through. Compare **Original** and **Composite**, then return to **Edit** to keep painting.
 
-## How it works
+You can undo the last 50 layer changes. There is no fixed layer count. Large edits use more memory.
 
-The browser decodes JPEG, PNG and WebP into an 8-bit sRGB canvas. The launcher opens a loopback URL with a per-run token. It checks the selected local account. Codex must use ChatGPT sign-in. The crop can cover the whole photo on small images or large selections. Requests use your plan allowance. Cancel stops the local request but may not prevent usage. The helper removes its temporary input files when the request ends. Both clients can retain their generated images and logs locally.
+## Shortcuts
 
-The browser resizes the generated crop to fit and copies RGB only where brush coverage reaches 50 percent. It preserves the original canvas alpha and all unselected pixels. Optional tone matching estimates a color shift from the unpainted context and applies it only inside the mask. The model can still move objects within the patch. Check alignment and seams before saving. Transparency, high bit depth, color management and JPEG decoding can affect comparisons to the source file. PNG output does not preserve original camera metadata or a layered edit history. No claims are made about AI labels.
+- **B** selects the brush. **E** selects the eraser. **[** and **]** change the brush size.
+- Scroll to zoom. Hold **Space** and drag to move. Click the zoom percentage to fit the photo.
+- Press **Ctrl+Z** to undo and **Ctrl+Shift+Z** to redo. On Mac, use **Command** instead of Ctrl. In Edit, these work on brush strokes first. In Layers, they work on layers.
 
-## Run and test
+## What leaves your computer?
 
-Requires modern Node.js (tested on 24), a current browser, and a signed-in Codex CLI (tested on 0.179.0) or Antigravity CLI (tested on 1.6.0). No separate API key. Run `node server.mjs` and open the address printed in the terminal. Keep the session link private. For the macOS launcher, run `./build.sh` with Swift and the macOS command-line tools installed. Open the resulting `.build/Inpaint.app`. Quit the launcher from its Dock icon when done. The standalone Node command stays loopback-only. The launcher uses the optional network settings described below.
+The normal launcher only accepts connections from this computer. Each friend runs a separate copy. The editor works in your browser. It checks your sign-in when you choose a provider.
 
-Run `node --test Tests/*.test.mjs` for offline checks. The browser test uses a synthetic fixture and a simulated backend by default. Run `npm install --prefix .build playwright pngjs`, then `.build/node_modules/.bin/playwright install chromium --only-shell` and `node Tests/browser.mjs`. Run `node Tests/layers.mjs` to verify layer editing with two overlapping synthetic patches. Optionally pass an existing blue-circle PNG, Google result JPEG and reference PNG as the three arguments to replay edits without another request.
+When you generate, the selected tool sends the crop, mask, description and references to its provider. The crop can include the whole photo. The provider may count a cancelled request. Inpaint removes its temporary input files, but the tools and providers may keep images or logs.
 
-To build the Windows release from source, run `python scripts/windows-zip.py` with Python 3. The script checks the official Node.js archive checksum, includes only the runtime, license and listed editor files, and writes the ZIP under `.build/dist`. The Windows CI test starts this package with a mock Codex client. It does not exercise live accounts.
+## If something goes wrong
 
-## Open from another device with the optional macOS launcher
+- **Can’t connect** — Check the login command above. Restart Inpaint after installing a tool. Choose the right provider and click **Reconnect**.
+- **Generate edit is grey** — Paint a mask. Enter a description or choose a reference role. Check that the provider is connected.
+- **The saved PNG won’t load** — Use the same original and the unmodified PNG. Try the same browser.
+- **Colors look different** — The browser works in 8-bit sRGB. It may display some photos differently. Check the exported file before sharing it.
 
-Keep Inpaint open on the Mac. Open **Devices** in the Mac launcher’s browser tab to see the current URLs.
+## Optional Mac app and sharing
 
-- Use the HTTPS address on devices signed into the Mac owner’s Tailscale account. The helper verifies the identity header supplied by Tailscale Serve over loopback. Tagged devices without that identity cannot use this route.
-- On a trusted LAN, open a listed HTTP address and enter the code from **Devices**. Opening Devices replaces the previous code. Each code is valid for five minutes, one use and up to five attempts. The paired tab can submit edits for up to 12 hours or until the helper restarts. LAN traffic, including the code, session and photos, is unencrypted. Prefer Tailscale on shared networks.
-- To revoke sessions, quit Inpaint. To disable sharing permanently, remove the launcher’s network settings file, disable only Inpaint’s Serve port with `tailscale serve --https=8447 off`, and reopen the app.
+With Swift and the macOS command-line tools installed, run `./build.sh` from the source folder. Open `.build/Inpaint.app`. Quit it from the Dock to stop the server.
 
-### Launcher configuration
+Sharing is optional. If you set it up, open **Devices** on the Mac. Paired devices can use your connected accounts. Only pair devices you trust.
 
-The optional settings live outside the repository in `~/Library/Application Support/Inpaint/network.json` (mode 0600). The launcher binds loopback and the Mac’s active Ethernet/Wi-Fi IPv4 addresses within the configured /24 at startup. Restart it after a LAN address change. The LAN hostname is optional. Example settings follow.
+- For encrypted access, use the HTTPS link on a device signed in to the Mac owner’s Tailscale account.
+- On a trusted local network, open a listed HTTP link and enter the eight-digit code. HTTP sends photos and codes without encryption. Each code works once, expires after five minutes and allows five tries. A paired tab can connect for up to 12 hours. Quit the app to end all sessions.
+
+For setup, save a file called `~/Library/Application Support/Inpaint/network.json` with permissions `0600`. Replace the example values with your own. Use a dedicated port. The local network prefix is the first three numbers of the Mac’s IPv4 address, followed by a dot. The local name is optional.
 
 ```json
 {
@@ -97,4 +111,10 @@ The optional settings live outside the repository in `~/Library/Application Supp
 }
 ```
 
-Use a dedicated, unused Tailscale Serve HTTPS port matching the configured hostname, for example `tailscale serve --bg --https=8447 http://127.0.0.1:8098`. The route persists when the app quits. Reserve this backend port for Inpaint.
+For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8098`. Restart the app after a network change. To stop sharing, quit the app, remove the settings file and run `tailscale serve --https=8447 off` for that port.
+
+## Build and test from source
+
+- Run `node --test "Tests/*.test.mjs"` for local checks.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs` and `node Tests/language.mjs`. These tests use simulated edits.
+- Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. The Windows test uses a mock account. It does not test live image generation.

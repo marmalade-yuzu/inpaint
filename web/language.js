@@ -1,0 +1,260 @@
+// English is the source text and fallback. Never translate filenames, user
+// prompts, layer names or anything sent to a provider.
+const zh = {
+  'Go to section': '跳转到章节',
+  Manual: '使用手册',
+  Language: '语言',
+  Close: '关闭',
+  Devices: '连接设备',
+  'Check ChatGPT sign-in through Codex': '检查 Codex 的 ChatGPT 登录状态',
+  'Check Google sign-in through Antigravity': '检查 Antigravity 的 Google 登录状态',
+  'Checking sign-in…': '正在检查登录状态…',
+  'Google connected': '已连接 Google',
+  'ChatGPT connected': '已连接 ChatGPT',
+  Reconnect: '重新连接',
+  'Open photo': '打开照片',
+  'Save PNG': '保存 PNG',
+  'Photo workspace': '照片编辑区',
+  'Paint on the photo to mark the edit area': '在照片上涂出要修改的区域',
+  'Drop a photo here': '把照片拖到这里',
+  'Paint over the part you want to change.': '涂出你想修改的部分。',
+  'Choose photo': '选择照片',
+  'JPEG, PNG or WebP': '支持 JPEG、PNG 和 WebP',
+  Before: '修改前',
+  After: '修改后',
+  Original: '原图',
+  Composite: '合成图',
+  Connecting: '正在连接',
+  Cancel: '取消',
+  'No photo open': '尚未打开照片',
+  'Zoom out': '缩小',
+  'Zoom in': '放大',
+  'Fit photo to window': '让照片适应窗口大小',
+  Fit: '适应窗口',
+  Edit: '编辑',
+  Layers: '图层',
+  'Undo layer change': '撤销图层操作',
+  'Redo layer change': '重做图层操作',
+  'Choose Edit, paint a mask and keep the result as your first layer.':
+    '选择“编辑”，涂出要改的区域。生成后，保留结果作为第一个图层。',
+  'Original photo': '原始照片',
+  'Layer name': '图层名称',
+  'Move layer up': '上移图层',
+  'Move layer down': '下移图层',
+  'Delete layer': '删除图层',
+  Opacity: '不透明度',
+  Hidden: '已隐藏',
+  'Show {n}': '显示{n}',
+  'Hide {n}': '隐藏{n}',
+  'Keep or discard this preview first': '请先保留或放弃本次预览',
+  'Manage kept edits': '管理已保留的修改',
+  'Layers stay in this tab until you reload or open another photo. Save PNG exports the visible layers as one image.':
+    '刷新页面或打开另一张照片会清空图层。“保存 PNG”会把可见图层合成一张图。',
+  'These adjustments affect only the selected layer.': '这些设置只影响选中的图层。',
+  'Show this layer to see your adjustments.': '显示这个图层即可查看调整效果。',
+  Mask: '蒙版',
+  Auto: '自动',
+  'Undo stroke': '撤销笔画',
+  'Redo stroke': '重做笔画',
+  Clear: '清空',
+  Discard: '放弃本次修改',
+  'Brush (B)': '画笔 (B)',
+  'Eraser (E)': '橡皮擦 (E)',
+  Brush: '画笔',
+  Eraser: '橡皮擦',
+  'Brush size': '画笔大小',
+  'Only the painted area will change.': '只修改涂过的区域。',
+  'Open a PNG saved from this original and blend its edges locally':
+    '打开用这张原图导出的 PNG，在本机调整边缘',
+  'Blend saved PNG…': '调整已保存的 PNG…',
+  'Blend edges': '调整边缘',
+  Feather: '羽化',
+  Inset: '边缘内缩',
+  'Match surrounding color': '匹配周围颜色',
+  'Local feather': '局部羽化',
+  'Undo brush stroke': '撤销笔画',
+  'Redo brush stroke': '重做笔画',
+  'Undo edge stroke': '撤销局部羽化笔画',
+  'Redo edge stroke': '重做局部羽化笔画',
+  'Keep edit': '保留生成效果',
+  Erase: '擦除',
+  'Switch back to the edited view to paint.': '切回修改后或合成图即可涂抹。',
+  'Show the selected layer and raise opacity to paint.': '请先显示选中的图层，并调高不透明度。',
+  'Brush over a correction to restore the regular feather.': '擦掉局部调整，恢复原来的羽化效果。',
+  'Paint over ghost outlines inside the mask. Hold Space to pan.':
+    '涂掉蒙版内的重影。按住空格键拖动画面。',
+  'Original showing through? Brush with Keep edit to remove feather locally.':
+    '原图露出来了？用“保留生成效果”涂掉重影。',
+  'Adjust the edge inside your mask. No new generation needed.': '在蒙版内调整边缘，无需重新生成。',
+  'Blending the differences between the two photos locally. No images are uploaded.':
+    '在本机调整两张照片之间的差异，不上传图片。',
+  'Feather softens the edge. Inset brings back the original along the border. Both stay inside the mask.':
+    '羽化让边缘过渡更柔和。边缘内缩可以露出更多原图。两者只影响蒙版内的区域。',
+  'Reference photos': '参考图',
+  'Attach up to three photos': '最多添加 3 张参考图',
+  Add: '添加',
+  'Optional · Add or drop up to 3 photos here.': '可选，最多添加或拖入 3 张参考图。',
+  'Use prompt': '按描述使用',
+  Face: '脸部',
+  'Body shape': '体型',
+  Outfit: '服装',
+  Pose: '姿势',
+  Style: '风格',
+  'Describe the edit': '描述想要的修改',
+  'Remove the object and fill in the background…': '移除这个物体，补全背景…',
+  'Choose a role or mention Reference {n} in the prompt.':
+    '选择参考用途，或在描述里写明如何使用参考图 {n}。',
+  'The prompt is optional with a role selected.': '已选择参考用途，可以不填描述。',
+  'Paint over the face. Leave hair outside the mask to keep it.':
+    '涂抹脸部。如果要保留头发，请避开头发。',
+  'Paint the original outline and leave room inside the mask for the new shape.':
+    '涂满原来的身体轮廓，并为新轮廓多留一些空间。',
+  'Optional details, such as “keep the original lighting”…': '可以补充要求，例如“保留原来的光线”…',
+  'Use the jacket from Reference {n}…': '换成参考图 {n} 里的外套…',
+  'Reference {n}': '参考图 {n}',
+  'Remove reference {n}': '移除参考图 {n}',
+  Provider: '服务商',
+  'Generate edit': '生成',
+  'Generate again': '重新生成',
+  'Keep as layer & paint again': '保留为图层，继续编辑',
+  'Saved PNG': '已保存的 PNG',
+  'Scroll to zoom · Hold Space to pan': '滚轮缩放 · 按住空格键拖动画面',
+  'Use [ and ] to resize the brush': '按 [ 和 ] 调整画笔大小',
+  'The crop, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.':
+    '生成时会通过 Antigravity 把裁剪区域、蒙版、描述和参考图发给 Google，使用你的 Google 额度。',
+  'The crop, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.':
+    '生成时会把裁剪区域、蒙版、描述和参考图发给 OpenAI，使用你的 ChatGPT 额度。',
+  'Connect another device': '连接其他设备',
+  'For encrypted access, open this link on a device signed into your Tailscale account.':
+    '在登录了同一 Tailscale 账号的设备上打开此链接，即可加密访问。',
+  'Local network': '局域网',
+  'Use a trusted LAN only. Photos and pairing details travel over unencrypted HTTP.':
+    '仅在可信的局域网内使用。HTTP 不会加密照片和配对信息。',
+  'One use within five minutes. Only pair devices you trust to use your OpenAI and Google allowances.':
+    '配对码 5 分钟内有效，只能使用一次。配对设备可使用你的 OpenAI 和 Google 额度，请只连接可信设备。',
+  Done: '完成',
+  'Pair with Inpaint': '与 Inpaint 配对',
+  'On the Mac, open Inpaint and select Devices. Enter the eight-digit code shown there.':
+    '在 Mac 上打开 Inpaint，点击“连接设备”，再把显示的 8 位配对码填在这里。',
+  'Pairing code': '配对码',
+  Connect: '连接',
+  'Use this HTTP link only on a trusted LAN. For encrypted access, use Tailscale.':
+    '仅在可信的局域网内使用此 HTTP 链接。需要加密时，请使用 Tailscale。',
+  'Open another photo and discard unsaved edits?': '打开另一张照片并放弃未保存的修改吗？',
+  'Choose a JPEG, PNG or WebP photo.': '请选择 JPEG、PNG 或 WebP 照片。',
+  'This photo is too large for the editor. Try a smaller copy.': '照片太大，请先缩小尺寸。',
+  'Attach up to three reference photos.': '最多可以添加 3 张参考图。',
+  'Could not prepare that reference.': '无法读取这张参考图。',
+  'No differences found. Open the original first, then select the saved edit.':
+    '两张图片相同。请先打开原图，再选择已保存的修改版。',
+  'Nearly every pixel differs. Use the same original and the unmodified Inpaint PNG.':
+    '两张图片差异太大。请使用同一张原图和 Inpaint 直接导出的 PNG。',
+  'Select the PNG exported by Inpaint.': '请选择 Inpaint 导出的 PNG。',
+  'The edited PNG must have the same dimensions as the original.': 'PNG 的尺寸必须与原图一致。',
+  'Paint over the part you want to change first.': '请先涂出要修改的区域。',
+  'Could not export this photo.': '无法导出这张照片。',
+  'Preparing the crop': '正在裁剪图片',
+  'Preparing your crop': '正在裁剪图片',
+  'Connecting to Codex': '正在连接 Codex',
+  'Connecting to Antigravity': '正在连接 Antigravity',
+  'Sending crop, mask and references': '正在发送裁剪区域、蒙版和参考图',
+  'Sending the crop and mask': '正在发送裁剪区域和蒙版',
+  'Editing with GPT Image': 'GPT Image 正在修改图片',
+  'Editing with Google Antigravity': 'Google Antigravity 正在修改图片',
+  'Install Codex CLI and run codex login with ChatGPT, then restart Inpaint.':
+    '请安装 Codex CLI，运行 codex login 并用 ChatGPT 登录，然后重启 Inpaint。',
+  'Install Antigravity CLI and run agy login, then restart Inpaint.':
+    '请安装 Antigravity CLI，运行 agy login 登录，然后重启 Inpaint。',
+  'Sign in to Codex with ChatGPT to continue. API keys are disabled.':
+    '请用 ChatGPT 登录 Codex。这里不支持 API 密钥。',
+  'Codex timed out. Your original is unchanged.': 'Codex 超时了。原图没有变化。',
+  'Stopped.': '已停止。',
+  'Codex disconnected. Check your ChatGPT login and Codex version.':
+    'Codex 连接已断开。请检查 ChatGPT 登录状态和 Codex 版本。',
+  'No image was returned. Try another description.': '没有收到图片，请换个描述再试。',
+  'Unexpected image output folder.': '图片输出位置不正确。',
+  'Expected a PNG result.': '返回的图片不是 PNG。',
+  'Install the Antigravity CLI on this computer to use Google.':
+    '请在这台电脑上安装 Antigravity CLI 后再使用 Google。',
+  'Could not verify Antigravity. Check the connection and run agy login on this computer.':
+    '无法验证 Antigravity。请检查网络并在这台电脑上运行 agy login。',
+  'Antigravity timed out. Your original is unchanged.': 'Antigravity 超时了。原图没有变化。',
+  'Antigravity CLI unavailable on this computer.': '这台电脑无法使用 Antigravity CLI。',
+  'Google edit failed. Check Antigravity sign-in and usage on this computer.':
+    'Google 生成失败。请检查 Antigravity 登录状态和剩余额度。',
+  'Antigravity could not complete this edit. Check your Google usage and connection.':
+    'Antigravity 未能完成修改。请检查 Google 额度和网络。',
+  'Antigravity returned no usable image. Try a different edit or check your Google usage.':
+    'Antigravity 没有返回可用的图片。请换个描述或检查 Google 额度。',
+  'Request a new code from Devices on the Mac.': '请在 Mac 的“连接设备”中获取新配对码。',
+  'Incorrect code. Please try again.': '配对码有误，请重试。',
+  'Pair this device.': '请先配对这台设备。',
+  'Open this page from the Inpaint launcher.': '请用 Inpaint 启动器打开此页面。',
+  'Use the Inpaint editor.': '请使用 Inpaint 编辑器。',
+  'Network sharing is disabled.': '未开启网络共享。',
+  'Expected a PNG image.': '请选择 PNG 图片。',
+  'Invalid PNG crop.': '无法读取裁剪的 PNG 图片。',
+  'Invalid reference number or role.': '参考图编号或用途有误。',
+  'Invalid reference photo dimensions.': '参考图尺寸有误。',
+  Forbidden: '无权访问',
+  'Unknown provider.': '未知的服务商。',
+  'Not found': '找不到页面',
+  'Use a smaller mask.': '请缩小涂抹区域。',
+  'Describe the edit or choose a reference role.': '请填写修改描述或选择参考图用途。',
+  'Keep the description under 1,801 characters.': '描述不能超过 1800 个字符。',
+  'Crop size mismatch.': '裁剪区域与蒙版尺寸不一致。',
+  'An edit is already in progress.': '已有修改正在进行，请稍候。',
+  'Failed to fetch': '连接失败，请确认 Inpaint 仍在运行。',
+  'Load failed': '加载失败，请确认 Inpaint 仍在运行。',
+  'Could not start Codex.': '无法启动 Codex。',
+  'Could not open the manual.': '无法打开使用手册。',
+  'Loading…': '正在加载…',
+};
+
+export function t(text, value) {
+  const chinese = document.documentElement.lang === 'zh-CN';
+  let label = chinese && Object.hasOwn(zh, text) ? zh[text] : text;
+  if (chinese && text.startsWith('Could not start Codex. '))
+    label = zh['Could not start Codex.'] + text.slice('Could not start Codex.'.length);
+  return value === undefined ? label : label.replace('{n}', () => value);
+}
+
+// Bind only the original page and template nodes, before the user opens
+// a file. This preserves icons and keeps user content out of the dictionary.
+export function setupLanguage(onChange) {
+  const bindings = [];
+  for (const root of [
+    document.body,
+    ...Array.from(document.querySelectorAll('template'), (el) => el.content),
+  ]) {
+    const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      const key = node.data.trim().replace(/\s+/g, ' ');
+      if (Object.hasOwn(zh, key))
+        bindings.push(() => {
+          node.data = t(key);
+        });
+    }
+    for (const el of root.querySelectorAll('[title], [aria-label]')) {
+      for (const attr of ['title', 'aria-label']) {
+        const key = el.getAttribute(attr);
+        if (key) bindings.push(() => el.setAttribute(attr, t(key)));
+      }
+    }
+  }
+  const selectors = document.querySelectorAll('.language');
+  function setLanguage(lang) {
+    document.documentElement.lang = lang;
+    for (const select of selectors) select.value = lang;
+    for (const update of bindings) update();
+    onChange();
+  }
+  for (const select of selectors)
+    select.onchange = () => {
+      sessionStorage.setItem('inpaint-language', select.value);
+      setLanguage(select.value);
+    };
+  const preferred = sessionStorage.getItem('inpaint-language') ?? navigator.language;
+  setLanguage(/^zh\b/i.test(preferred) ? 'zh-CN' : 'en');
+}

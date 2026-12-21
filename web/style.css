@@ -209,7 +209,8 @@ footer {
   background: #e5e5e2;
 }
 #fit {
-  width: 58px;
+  min-width: 58px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 aside {
@@ -722,4 +723,137 @@ aside.layerMode #maskRow {
 }
 #blendHelp {
   margin-top: 8px;
+}
+
+.language {
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  border-radius: 8px;
+  background: white;
+  padding: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+#manualButton {
+  font-size: 13px;
+}
+#manual {
+  padding: 0;
+  width: min(700px, 94vw);
+  max-height: 86dvh;
+  overscroll-behavior: contain;
+}
+#manual > .row {
+  background: white;
+  position: sticky;
+  top: 0;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+}
+#manual button {
+  font-size: 24px;
+  width: 36px;
+  height: 36px;
+}
+#instructions {
+  padding: 18px 26px 28px;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#instructions p,
+#instructions li {
+  color: inherit;
+  font-size: inherit;
+  margin: 8px 0;
+}
+#instructions h3 {
+  margin: 24px 0 8px;
+  font-size: 18px;
+}
+#instructions a {
+  display: inline;
+  color: #18634f;
+}
+#instructions :is(ul, ol) {
+  padding-left: 22px;
+}
+#instructions :is(code, pre) {
+  background: #f2f3f3;
+  font-size: 0.9em;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+#instructions pre {
+  padding: 12px;
+  white-space: pre-wrap;
+}
+@media (max-width: 930px) {
+  #manualButton span,
+  #account span {
+    display: none;
+  }
+  #manualButton svg {
+    display: block;
+  }
+  header {
+    gap: 5px;
+    padding: 0 10px;
+  }
+  #account {
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    row-gap: 6px;
+  }
+  header .brand {
+    order: -2;
+  }
+  header .language {
+    order: -2;
+    margin-left: auto;
+  }
+  #manualButton {
+    order: -2;
+  }
+  header .spacer {
+    order: -1;
+    flex: 0 0 100%;
+  }
+  #open {
+    margin-left: auto;
+  }
+  header button.light,
+  header button.dark {
+    height: 34px;
+  }
+  #account span {
+    display: inline;
+  }
+  header:has(#devices:not([hidden])) #account span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #account span {
+    display: none;
+  }
+}
+
+#chapter {
+  margin: 18px 26px 0;
+  width: calc(100% - 52px);
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px;
 }

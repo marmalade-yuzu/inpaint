@@ -66,6 +66,16 @@ try {
   };
   const get = (path) => fetch(url.origin + path, { headers, signal: AbortSignal.timeout(15000) });
   assert.match(await (await get('/')).text(), /Inpaint/);
+  for (const [file, marker] of [
+    ['/README.md', 'Make your first edit'],
+    ['/README.zh-CN.md', '第一次修图'],
+    ['/manual.js', 'showManual'],
+    ['/language.js', '使用手册'],
+  ]) {
+    const response = await get(file);
+    assert.equal(response.status, 200);
+    assert((await response.text()).includes(marker), file);
+  }
   const ready = await get('/ready?provider=openai');
   assert.equal(ready.status, 200, await ready.text());
   console.log('Mock Codex sign-in passed.');

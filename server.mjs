@@ -13,9 +13,18 @@ const files = {
   '/': 'index.html',
   '/style.css': 'style.css',
   '/app.js': 'app.js',
+  '/language.js': 'language.js',
+  '/manual.js': 'manual.js',
+  '/README.md': '../README.md',
+  '/README.zh-CN.md': '../README.zh-CN.md',
   '/pixels.js': 'pixels.js',
 };
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const types = {
+  md: 'text/plain; charset=utf-8',
+  html: 'text/html',
+  js: 'text/javascript',
+  css: 'text/css',
+};
 function decode(value) {
   if (typeof value !== 'string') throw Error('Expected a PNG image.');
   const png = Buffer.from(value, 'base64');
@@ -192,9 +201,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     undefined,
     process.argv.includes('--launcher') ? await networkSettings() : {},
   );
+  const chinese = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh');
   if (!process.argv.includes('--launcher')) {
-    console.log('Inpaint is running. Keep this window open and press Ctrl+C to stop.');
-    console.log('Private editor link (do not share)');
+    console.log(
+      chinese
+        ? 'Inpaint 已启动。请保持此窗口打开。按 Ctrl+C 停止。'
+        : 'Inpaint is running. Keep this window open and press Ctrl+C to stop.',
+    );
+    console.log(
+      chinese ? '请在浏览器中打开下方链接。请勿分享此链接。' : 'Private editor link (do not share)',
+    );
   }
   console.log(app.url);
   if (process.argv.includes('--open') && process.env.INPAINT_NO_BROWSER !== '1') {
@@ -203,7 +219,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         ? [join(process.env.SystemRoot, 'System32', 'rundll32.exe'), 'url.dll,FileProtocolHandler']
         : [process.platform === 'darwin' ? 'open' : 'xdg-open'];
     const browser = spawn(command, [...args, app.url], { stdio: 'ignore', windowsHide: true });
-    browser.on('error', () => console.log('Open the link above in your browser.'));
+    browser.on('error', () =>
+      console.log(chinese ? '请在浏览器中打开上方链接。' : 'Open the link above in your browser.'),
+    );
     browser.unref();
   }
   process.once('SIGINT', app.close);
