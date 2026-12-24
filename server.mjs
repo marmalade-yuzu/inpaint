@@ -10,6 +10,7 @@ import { pngHeader } from './images.mjs';
 import { presets, isGuided } from './web/presets.js';
 import * as openai from './codex.mjs';
 import * as google from './antigravity.mjs';
+import * as grok from './grok.mjs';
 
 const files = {
   '/': 'index.html',
@@ -74,10 +75,16 @@ function decodeReferences(items = []) {
   });
 }
 
-export async function start(backend = openai, config = {}, googleBackend = google) {
+export async function start(
+  backend = openai,
+  config = {},
+  googleBackend = google,
+  grokBackend = grok,
+) {
   const providers = new Map([
     ['openai', backend],
     ['google', googleBackend],
+    ['grok', grokBackend],
   ]);
   const checking = new Map();
   const preferences = config.providerPaths ?? paths;
@@ -224,7 +231,11 @@ export async function start(backend = openai, config = {}, googleBackend = googl
       if (active) return reply(409, 'An edit is already in progress.');
       const controller = new AbortController();
       active = controller;
-      progress = name === 'google' ? 'Connecting to Antigravity' : 'Connecting to Codex';
+      progress = {
+        openai: 'Connecting to Codex',
+        google: 'Connecting to Antigravity',
+        grok: 'Connecting to Grok',
+      }[name];
       res.on('close', () => {
         if (!res.writableEnded) controller.abort();
       });

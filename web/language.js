@@ -23,6 +23,28 @@ const zh = {
   'Google · Models available': 'Google · 已获取模型',
   'Antigravity listed models but could not confirm sign-in.':
     '已获取 Antigravity 模型列表，登录状态尚未确认。',
+  'Grok connected': '已连接 Grok',
+  'Check Grok Imagine through ProGrok': '通过 ProGrok 检查 Grok Imagine',
+  'Model available. Editing access and quota are checked when you generate.':
+    '已获取模型，生成时会检查图片编辑权限和额度。',
+  'Run ProGrok on the Inpaint computer at 127.0.0.1:18645. Testing checks the model list without generating an image.':
+    '请在运行 Inpaint 的电脑上启动 ProGrok，地址为 127.0.0.1:18645。测试连接只检查模型列表，不会生成图片。',
+  'ProGrok sends the crop or whole photo, mask, prompt and references to xAI. Usage limits and charges may apply.':
+    '生成时会通过 ProGrok 把裁剪区域或整张照片、蒙版、描述和参考图发给 xAI。可能消耗额度或产生费用。',
+  'Connecting to Grok': '正在连接 Grok',
+  'Editing with Grok Imagine': 'Grok Imagine 正在修改图片',
+  'Start ProGrok on this computer at 127.0.0.1:18645, then reconnect.':
+    '请在运行 Inpaint 的电脑上启动 ProGrok（127.0.0.1:18645），然后重新连接。',
+  'Grok timed out. Your original is unchanged.': 'Grok 超时了。原图没有变化。',
+  'Could not read the Grok model list.': '无法读取 Grok 模型列表。',
+  'Check your ProGrok login and Grok Imagine access.':
+    '请检查 ProGrok 登录状态和 Grok Imagine 使用权限。',
+  'Check your Grok usage limits and try again later.': '请检查 Grok 剩余额度，稍后再试。',
+  'Grok request failed. Check ProGrok and your connection.':
+    'Grok 请求失败。请检查 ProGrok 和网络连接。',
+  'Grok Imagine 2.0 is unavailable for this account.': '当前账号无法使用 Grok Imagine 2.0。',
+  'Grok returned no usable image. Try a different edit.':
+    'Grok 没有返回可用的图片。请换个描述再试。',
   'Google connected': '已连接 Google',
   'ChatGPT connected': '已连接 ChatGPT',
   Reconnect: '重新连接',
@@ -192,8 +214,8 @@ const zh = {
   'Local network': '局域网',
   'Use a trusted LAN only. Photos and pairing details travel over unencrypted HTTP.':
     '仅在可信的局域网内使用。HTTP 不会加密照片和配对信息。',
-  'One use within five minutes. Only pair devices you trust to use your OpenAI and Google allowances.':
-    '配对码 5 分钟内有效，只能使用一次。配对设备可使用你的 OpenAI 和 Google 额度，请只连接可信设备。',
+  'One use within five minutes. Only pair devices you trust to use your connected accounts.':
+    '配对码 5 分钟内有效，只能使用一次。配对设备可使用你已连接的账号，请只连接可信设备。',
   Done: '完成',
   'Pair with Inpaint': '与 Inpaint 配对',
   'On the Mac, open Inpaint and select Devices. Enter the eight-digit code shown there.':

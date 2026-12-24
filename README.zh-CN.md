@@ -11,7 +11,7 @@
 1. 在这台电脑上打开 **Codex 桌面版** 或 **Google Antigravity** 并登录。也可以使用已登录的命令行工具（CLI）。
 2. 下载上面的 **Inpaint.exe**，双击打开。文件内含 Node.js，无需安装，也不需要 Git 或 PowerShell。此版本没有代码签名。
 3. 编辑器会在浏览器中打开。编辑时请保持 Inpaint 小窗口打开。需要重新打开网页时，点 **打开编辑器**。
-4. 在 **服务商** 中选择 OpenAI（Codex）或 Google（Antigravity）。看到 **桌面版** 表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
+4. 在 **服务商** 中选择 OpenAI（Codex）、Google（Antigravity）或 Grok（Imagine 2.0）。看到 **桌面版** 表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
 5. **关闭标签页前请先保存图片。** 关闭最后一个编辑器标签页 5 秒后，Inpaint 会停止本机服务、关闭小窗口并清理临时文件夹。刷新页面或保留另一个编辑器标签页时，服务会继续运行。要立即停止，在小窗口中点 **退出** 或 **×**。
 
 部分桌面版本没有可用的辅助程序。如果看到 **重新连接**，请更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
@@ -25,6 +25,7 @@
 
 - **ChatGPT** — 安装 [Codex CLI](https://developers.openai.com/codex/cli/)。运行 `codex login`，选择用 ChatGPT 登录。运行 `codex login status` 检查登录状态。
 - **Google** — 安装 [Antigravity CLI](https://antigravity.google/docs/getting-started/)。运行 `agy login` 登录。运行 `agy usage --json` 查看账号状态。旧版本没有这个命令时，Inpaint 会改用 `agy models`。**已获取模型** 表示成功读取模型列表，仍需确认登录状态和图片生成权限。图片模型由 Google 选择。
+- **Grok Imagine 2.0** — 安装第三方工具 [ProGrok](https://github.com/lidge-jun/progrok)，运行 `progrok login` 登录。在运行 Inpaint 的电脑上启动 `progrok proxy --host 127.0.0.1`，保持默认端口 18645。代理会使用你的账号，只在本机运行。其他设备通过 Inpaint 访问，请勿共享代理端口。选择 **Grok · Imagine 2.0**。测试连接只检查模型列表，不会生成图片。生成时会通过 ProGrok 将裁剪区域、蒙版、描述和最多三张参考图发给 xAI，可能消耗额度或产生费用。
 
 只需选择一家服务商，使用自己的账号登录，无需 API 密钥。账号需要有图片生成权限。Inpaint 是独立开发的工具。服务商更新软件后，部分功能可能会有变化。
 
@@ -34,7 +35,7 @@
 2. 下载并解压源码包。在包含 `server.mjs` 的文件夹里打开终端。
 3. 运行 `node server.mjs --open`。保持终端打开。按 **Ctrl+C** 可以停止服务。无需运行 npm install。
 
-## 手动选择程序
+## 手动选择 Codex 或 Antigravity 程序
 
 Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑上打开本机页面，点击 **服务商** 旁边的设置图标。
 

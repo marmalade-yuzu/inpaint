@@ -11,7 +11,7 @@ Paint an area to edit just that part of a photo. Leave the mask empty to edit th
 1. Open **Codex Desktop** or **Google Antigravity** and sign in on this PC. You can also use a supported CLI.
 2. Download **Inpaint.exe** above and double-click it. It includes Node.js. You don’t need Git, PowerShell or an installer. This release is unsigned.
 3. The editor opens in your browser. Keep the small Inpaint window open. Click **Open editor** there if you need the link again.
-4. Under **Provider**, choose OpenAI for Codex or Google for Antigravity. **Desktop** means the desktop helper connected. A working standalone CLI takes priority.
+4. Under **Provider**, choose OpenAI for Codex, Google for Antigravity or Grok for Imagine 2.0. **Desktop** means the desktop helper connected. A working standalone CLI takes priority.
 5. **Save before closing the tab.** Five seconds after you close the last editor tab, Inpaint stops the local server, closes its small window and removes its temporary folder. Refreshing the page or keeping another editor tab open keeps the server running. To stop immediately, click **Quit** or **×** in the small Inpaint window.
 
 Some desktop versions do not include a compatible helper. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
@@ -25,6 +25,7 @@ Some desktop versions do not include a compatible helper. If you see **Reconnect
 
 - **ChatGPT** — Install [Codex CLI](https://developers.openai.com/codex/cli/). Run `codex login` and choose ChatGPT. Check your login with `codex login status`.
 - **Google** — Install [Antigravity CLI](https://antigravity.google/docs/getting-started/). Run `agy login`. Check your account with `agy usage --json`. If your version has no usage command, Inpaint runs `agy models` instead. **Models available** means the model list loaded. Sign-in and image access are still unconfirmed. Google chooses the image model.
+- **Grok Imagine 2.0** — Sign in with the third-party [ProGrok](https://github.com/lidge-jun/progrok) tool using `progrok login`. Keep `progrok proxy --host 127.0.0.1` running on the Inpaint computer at port 18645. Only expose Inpaint to paired devices. Keep the proxy private because it uses your account. Select **Grok · Imagine 2.0**. Testing checks model availability without generating an image. Edits send the crop, mask, prompt and up to three references to xAI via ProGrok. Account limits and charges may apply.
 
 You only need one service. Use your own account. No API key is needed. Your account must support image generation. This independent app relies on the installed tools, which can change over time.
 
@@ -34,7 +35,7 @@ You only need one service. Use your own account. No API key is needed. Your acco
 2. Download and extract the source ZIP. Open a terminal in the folder that contains `server.mjs`.
 3. Run `node server.mjs --open`. Keep the terminal open. Press **Ctrl+C** to stop. No npm install is needed.
 
-## Choose a program manually
+## Choose a Codex or Antigravity program manually
 
 Inpaint looks for your provider automatically. If it cannot find it, open Inpaint on the computer running the app and click the settings icon next to **Provider**.
 

@@ -330,6 +330,7 @@
           <select id="provider">
             <option value="openai">OpenAI · GPT Image</option>
             <option value="google">Google · Antigravity</option>
+            <option value="grok">Grok · Imagine 2.0</option>
           </select>
           <button
             id="settingsButton"
@@ -401,6 +402,7 @@
         <p id="providerAdvice"></p>
       </div>
       <p id="remoteProvider">Change program paths on the computer running Inpaint.</p>
+      <p id="grokProvider" hidden>Run ProGrok on the Inpaint computer at 127.0.0.1:18645. Testing checks the model list without generating an image.</p>
       <p id="providerStatus" role="status"></p>
       <div class="row">
         <button id="testProvider" class="light">Test connection</button>
@@ -458,8 +460,7 @@
         <div id="lanLinks"></div>
         <output id="pairCode"></output>
         <p>
-          One use within five minutes. Only pair devices you trust to use your OpenAI and Google
-          allowances.
+          One use within five minutes. Only pair devices you trust to use your connected accounts.
         </p>
       </section>
       <form method="dialog"><button class="dark">Done</button></form>

@@ -19,7 +19,7 @@ test('provider checks and requests are separate, with no fallback on failure', a
       return pngHeader;
     },
   });
-  const app = await start(fake('openai'), {}, fake('google'));
+  const app = await start(fake('openai'), {}, fake('google'), fake('grok'));
   t.after(app.close);
   const url = new URL(app.url);
   const headers = {
@@ -39,10 +39,19 @@ test('provider checks and requests are separate, with no fallback on failure', a
   assert.equal(await ready('?provider=google'), 200);
   assert.equal(await ready(''), 200);
   assert.equal(await ready('?provider=other'), 400);
+  assert.equal(await ready('?provider=grok'), 200);
+  assert.equal(await send('grok'), 200);
   assert.equal(await send('google'), 500);
   assert.equal(await send('other'), 400);
   assert.equal(await send(), 200);
-  assert.deepEqual(seen, ['check google', 'check openai', 'edit google', 'edit openai']);
+  assert.deepEqual(seen, [
+    'check google',
+    'check openai',
+    'check grok',
+    'edit grok',
+    'edit google',
+    'edit openai',
+  ]);
 });
 
 test('Antigravity checks advertised commands only and keeps sandboxing mandatory', async () => {

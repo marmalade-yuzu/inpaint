@@ -6,7 +6,7 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources/web" .build/App.ic
 swiftc Launcher.swift -o "$bundle/Contents/MacOS/Inpaint"
 swift Icon.swift
 iconutil -c icns .build/App.iconset -o "$bundle/Contents/Resources/App.icns"
-cp provider-paths.mjs clients.mjs codex.mjs antigravity.mjs images.mjs server.mjs network.mjs "$bundle/Contents/Resources/"
+cp provider-paths.mjs clients.mjs codex.mjs antigravity.mjs grok.mjs images.mjs server.mjs network.mjs "$bundle/Contents/Resources/"
 cp web/* "$bundle/Contents/Resources/web/"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

@@ -45,6 +45,7 @@ const app = await start(
     },
   },
   mock,
+  { check: async () => ({ modelsOnly: true }), edit: mock.edit },
 );
 const browser = await chromium.launch();
 try {
@@ -91,6 +92,19 @@ try {
   assert.match(await page.textContent('#providerAdvice'), /agy/);
   assert(await page.isHidden('#resetProvider'));
   await click('#closeProvider');
+  await page.selectOption('#provider', 'grok');
+  await page.waitForSelector('#account.good');
+  await settings('#settingsButton');
+  assert(await page.isHidden('#localProvider'));
+  assert(await page.isHidden('#remoteProvider'));
+  assert.match(await page.innerText('#grokProvider'), /ProGrok/);
+  await settings('#testProvider');
+  assert.match(await page.innerText('#providerStatus'), /Model available/);
+  await click('#closeProvider');
+  await page.reload();
+  await page.waitForSelector('#account.good');
+  assert.equal(await page.inputValue('#provider'), 'grok');
+  assert.match(await page.innerText('#privacy'), /xAI/);
   await page.selectOption('#provider', 'openai');
   await settings('#settingsButton');
   assert.equal(await page.textContent('#providerPath'), '/tools/codex');

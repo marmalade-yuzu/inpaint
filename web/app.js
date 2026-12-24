@@ -117,7 +117,37 @@ async function request(path, options = {}) {
   return res;
 }
 const provider = $('provider');
-if (sessionStorage.getItem('inpaint-provider') === 'google') provider.value = 'google';
+const providerInfo = {
+  openai: {
+    source: 'OpenAI',
+    connected: 'ChatGPT connected',
+    desktop: 'ChatGPT · Desktop',
+    check: 'Check ChatGPT sign-in through Codex',
+    privacy:
+      'The crop or whole photo, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
+  },
+  google: {
+    source: 'Google',
+    connected: 'Google connected',
+    desktop: 'Google · Desktop',
+    models: 'Google · Models available',
+    note: 'Antigravity listed models but could not confirm sign-in.',
+    check: 'Check Google sign-in through Antigravity',
+    privacy:
+      'The crop or whole photo, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.',
+  },
+  grok: {
+    source: 'Grok',
+    connected: 'Grok connected',
+    models: 'Grok · Imagine 2.0',
+    note: 'Model available. Editing access and quota are checked when you generate.',
+    check: 'Check Grok Imagine through ProGrok',
+    privacy:
+      'ProGrok sends the crop or whole photo, mask, prompt and references to xAI. Usage limits and charges may apply.',
+  },
+};
+const savedProvider = sessionStorage.getItem('inpaint-provider');
+if (Object.hasOwn(providerInfo, savedProvider)) provider.value = savedProvider;
 let connection = 0,
   desktopHelper = false,
   modelsOnly = false;
@@ -144,33 +174,15 @@ async function connect() {
 }
 function updateAccount() {
   const account = $('account');
-  const google = provider.value === 'google';
+  const info = providerInfo[provider.value];
   account.className = account.disabled ? 'plain' : ready ? 'good' : 'bad';
-  const connected = modelsOnly
-    ? 'Google · Models available'
-    : desktopHelper
-      ? google
-        ? 'Google · Desktop'
-        : 'ChatGPT · Desktop'
-      : google
-        ? 'Google connected'
-        : 'ChatGPT connected';
+  const connected = modelsOnly ? info.models : desktopHelper ? info.desktop : info.connected;
   account.lastElementChild.textContent = t(
     account.disabled ? 'Checking sign-in…' : ready ? connected : 'Reconnect',
   );
-  account.title = t(
-    google ? 'Check Google sign-in through Antigravity' : 'Check ChatGPT sign-in through Codex',
-  );
-  const note = modelsOnly
-    ? t('Antigravity listed models but could not confirm sign-in.') + ' '
-    : '';
-  $('privacy').textContent =
-    note +
-    t(
-      google
-        ? 'The crop or whole photo, mask, prompt and references go to Google through Antigravity when you generate. Google usage limits apply.'
-        : 'The crop or whole photo, mask, prompt and references go to OpenAI when you generate. This uses your ChatGPT allowance.',
-    );
+  account.title = t(info.check);
+  const note = modelsOnly && provider.value !== 'grok' ? t(info.note) + ' ' : '';
+  $('privacy').textContent = note + t(info.privacy);
 }
 provider.onchange = () => {
   sessionStorage.setItem('inpaint-provider', provider.value);
@@ -202,7 +214,7 @@ async function showSettings(action) {
       connectionStatus('Checking sign-in…');
       await connect();
     }
-    if (local) {
+    if (local && provider.value !== 'grok') {
       const { manual, detected, executable } = await (
         await request(settingsUrl('settings'))
       ).json();
@@ -217,7 +229,7 @@ async function showSettings(action) {
     connectionStatus(
       ready
         ? modelsOnly
-          ? 'Antigravity listed models but could not confirm sign-in.'
+          ? providerInfo[provider.value].note
           : 'Connected'
         : errorText || 'Reconnect',
       !ready,
@@ -231,8 +243,10 @@ async function showSettings(action) {
 }
 $('settingsButton').onclick = () => {
   $('providerName').textContent = provider.selectedOptions[0].textContent;
-  $('localProvider').hidden = !local;
-  $('remoteProvider').hidden = local;
+  const grok = provider.value === 'grok';
+  $('localProvider').hidden = !local || grok;
+  $('remoteProvider').hidden = local || grok;
+  $('grokProvider').hidden = !grok;
   $('providerPath').textContent = '';
   $('providerMode').textContent = '';
   connectionStatus('Loading…');
@@ -1250,7 +1264,7 @@ function preview(out, box, selection, recovered = false) {
           number,
           role: presets[role].label,
         }));
-  const source = recovered ? 'Saved PNG' : provider.value === 'google' ? 'Google' : 'OpenAI';
+  const source = recovered ? 'Saved PNG' : providerInfo[provider.value].source;
   edgeTool = null;
   latest = { blend, box, recovered, recommended, prompt, roles, source, strokes: [], redo: [] };
   result = out;

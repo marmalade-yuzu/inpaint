@@ -1,5 +1,6 @@
 // Use the same checks as the editor. Never print account data or raw errors.
 import * as codex from '../codex.mjs';
+import * as grok from '../grok.mjs';
 import * as agy from '../antigravity.mjs';
 
 const zh = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh');
@@ -9,10 +10,11 @@ console.log(
 for (const [name, provider] of [
   ['Codex', codex],
   ['Antigravity', agy],
+  ['Grok Imagine 2.0', grok],
 ]) {
   try {
     const { desktop, modelsOnly } = await provider.check();
-    const source = desktop ? (zh ? '桌面版' : 'Desktop') : 'CLI';
+    const source = provider === grok ? 'ProGrok' : desktop ? (zh ? '桌面版' : 'Desktop') : 'CLI';
     const status = modelsOnly
       ? zh
         ? '已获取模型列表，登录状态未确认'
@@ -22,6 +24,15 @@ for (const [name, provider] of [
         : 'Connected';
     console.log(name, '·', source, '·', status);
   } catch {
+    if (provider === grok) {
+      console.log(
+        name,
+        zh
+          ? '请检查本机 ProGrok 服务和账号权限。'
+          : 'Check the local ProGrok proxy and account access.',
+      );
+      continue;
+    }
     console.log(
       name,
       '·',

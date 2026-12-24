@@ -974,7 +974,8 @@ html:has(#tour[open]) {
   margin: 9px 0 12px;
 }
 #providerAdvice,
-#remoteProvider {
+#remoteProvider,
+#grokProvider {
   font-size: 13px;
   color: #5c6263;
   line-height: 1.5;
