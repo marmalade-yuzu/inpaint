@@ -100,6 +100,12 @@ const zh = {
   Brush: '画笔',
   Eraser: '橡皮擦',
   'Brush size': '画笔大小',
+  'Pen pressure': '笔压控制粗细',
+  'Finger drawing': '手指绘制',
+  'Use two fingers to pan and zoom.': '双指拖动或捏合缩放画布。',
+  'Draw with Apple Pencil. Drag with a finger to pan or pinch to zoom.':
+    '用 Apple Pencil 绘制，单指移动画布，双指捏合缩放。',
+  'Paint over ghost outlines inside the mask.': '在蒙版内涂掉残留的轮廓。',
   'Only the painted area will change.': '只修改涂过的区域。',
   'Open a PNG saved from this original and blend its edges locally':
     '打开用这张原图导出的 PNG，在本机调整边缘',

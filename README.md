@@ -109,6 +109,14 @@ Open **Layers**. Click the eye to hide or show a layer. Select the row to rename
 
 You can undo the last 50 layer changes. There is no fixed layer count. Large edits use more memory.
 
+## Apple Pencil on iPad
+
+Set up sharing under “Optional Mac app and sharing” below. Open the shared link in Safari on your iPad and choose a photo.
+
+- The first time you use a pen, Inpaint turns off **Finger drawing** to keep your palm from painting. Lift the pen, then drag with one finger to pan or pinch to zoom. Tap the zoom percentage to fit the photo.
+- **Pen pressure** is on by default. Press lightly for a fine stroke or harder to reach the size set by the slider. This works for the mask brush, eraser and local feather tools. Turn pressure off for a fixed width. Pens without pressure use the slider size. If your browser reports hover, you can preview the brush before touching down.
+- Turn **Finger drawing** back on to paint with one finger and pan or zoom with two. Your browser remembers both settings.
+
 ## Shortcuts
 
 - **B** selects the brush. **E** selects the eraser. **[** and **]** change the brush size.
@@ -154,5 +162,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs` and `node Tests/presets.mjs`. These tests use simulated edits.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/pencil.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs` and `node Tests/presets.mjs`. These tests use simulated edits. With Playwright WebKit installed, run `node Tests/pencil.mjs --webkit` to check simulated pen and touch gestures in WebKit too.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

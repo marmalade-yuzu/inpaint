@@ -22,7 +22,7 @@ if sha256(archive.read_bytes()).hexdigest() != '97cde0e6f2bfc44422cdb37ea507ca06
 output = dist / 'Inpaint-Windows-x64.zip'
 files = ['Start Inpaint.ps1', 'Start Inpaint.cmd', 'Check providers.cmd', 'scripts/run-node.cmd', 'scripts/check-providers.mjs', 'README.md', 'README.zh-CN.md', 'web/language.js', 'web/tour.js', 'web/presets.js', 'server.mjs', 'network.mjs', 'clients.mjs', 'provider-paths.mjs',
          'codex.mjs', 'antigravity.mjs', 'grok.mjs', 'images.mjs', 'web/app.js', 'web/index.html',
-         'web/style.css', 'web/pixels.js']
+         'web/style.css', 'web/pixels.js', 'web/input.js']
 with ZipFile(output, 'w', compression=ZIP_DEFLATED) as package, ZipFile(archive) as runtime:
     for path in files:
         data = (root / path).read_bytes()

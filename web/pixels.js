@@ -107,28 +107,33 @@ function edgeCoverage(strokes, area) {
   if (!strokes.length) return null;
   const coverage = new Uint8ClampedArray(area.w * area.h);
   for (const { points, radius, erase } of strokes) {
-    let [ax, ay] = points[0];
-    for (const [bx, by] of points) {
-      const x0 = Math.max(area.x, Math.floor(Math.min(ax, bx) - radius));
-      const y0 = Math.max(area.y, Math.floor(Math.min(ay, by) - radius));
-      const x1 = Math.min(area.x + area.w, Math.ceil(Math.max(ax, bx) + radius));
-      const y1 = Math.min(area.y + area.h, Math.ceil(Math.max(ay, by) + radius));
-      const dx = bx - ax,
-        dy = by - ay,
-        length2 = dx * dx + dy * dy || 1;
+    let [ax, ay, ar = radius] = points[0];
+    for (const [bx, by, br = radius] of points) {
+      const x0 = Math.max(area.x, Math.floor(Math.min(ax - ar, bx - br)));
+      const y0 = Math.max(area.y, Math.floor(Math.min(ay - ar, by - br)));
+      const x1 = Math.min(area.x + area.w, Math.ceil(Math.max(ax + ar, bx + br)));
+      const y1 = Math.min(area.y + area.h, Math.ceil(Math.max(ay + ar, by + br)));
+      // Dividing the vectors to both endpoints by their respective radii
+      // turns a tapered segment into a unit-radius distance test.
+      const dx = (bx - ax) / br,
+        dy = (by - ay) / br,
+        taper = 1 - ar / br;
       for (let y = y0; y < y1; y++) {
         for (let x = x0; x < x1; x++) {
-          const u = x + 0.5 - ax,
-            v = y + 0.5 - ay;
-          const t = Math.min(1, Math.max(0, (u * dx + v * dy) / length2));
-          const distance = Math.sqrt((u - t * dx) ** 2 + (v - t * dy) ** 2);
-          const weight = 255 * smooth((1 - distance / radius) / 0.45);
+          const u = (x + 0.5 - ax) / ar,
+            v = (y + 0.5 - ay) / ar;
+          const sx = dx + u * taper,
+            sy = dy + v * taper;
+          const t = Math.min(1, Math.max(0, (u * sx + v * sy) / (sx * sx + sy * sy || 1)));
+          const distance = Math.sqrt((u - t * sx) ** 2 + (v - t * sy) ** 2);
+          const weight = 255 * smooth((1 - distance) / 0.45);
           const i = (y - area.y) * area.w + x - area.x;
           coverage[i] = erase ? Math.min(coverage[i], 255 - weight) : Math.max(coverage[i], weight);
         }
       }
       ax = bx;
       ay = by;
+      ar = br;
     }
   }
   return coverage;

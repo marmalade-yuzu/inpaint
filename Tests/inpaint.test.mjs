@@ -198,3 +198,35 @@ test('local feather overrides the old silhouette without changing the rest of th
     );
   }
 });
+
+test('pressure tapers local feather continuously and survives partial redraws', () => {
+  const w = 100;
+  const original = new Uint8ClampedArray(w * w * 4);
+  const patch = original.slice().fill(255);
+  const mask = patch.slice();
+  mask[3] = 0;
+  const blend = prepareBlend(original, patch, mask, w);
+  const path = {
+    points: [
+      [20, 50, 4],
+      [80, 50, 16],
+    ],
+  };
+  const paint = (points) => blend.paint(0, 200, false, [{ points }]);
+  const full = paint(path.points);
+  const at = (x, y) => full[4 * (y * w + x)];
+  assert.equal(at(20, 57), 0);
+  assert(at(50, 57) > 0 && at(50, 57) < 255);
+  assert.equal(at(80, 57), 255);
+  for (let x = 20; x <= 80; x++) assert.equal(at(x, 50), 255);
+  assert.deepEqual(full, paint([...path.points].reverse()));
+  assert.deepEqual(full, paint([path.points[0], [50, 50, 10], path.points[1]]));
+  const area = { x: 35, y: 44, w: 35, h: 16 };
+  const tile = new Uint8ClampedArray(area.w * area.h * 4);
+  blend.composite(tile, 0, 200, false, 1, [path], area);
+  for (let y = 0; y < area.h; y++) {
+    const start = 4 * ((y + area.y) * w + area.x);
+    const row = 4 * area.w;
+    assert.deepEqual(tile.slice(y * row, (y + 1) * row), full.slice(start, start + row));
+  }
+});

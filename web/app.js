@@ -1,6 +1,7 @@
 import { presets, isGuided } from './presets.js';
 import { setupLanguage, t } from './language.js';
 import { startTour, refreshTour } from './tour.js';
+import { bindCanvas } from './input.js';
 import { cropBounds, prepareBlend, wholePhotoBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -73,7 +74,6 @@ let ready = false,
   loaded = false,
   erase = false,
   stroke = null,
-  pan = null,
   space = false,
   pointer = null;
 let latest = null;
@@ -514,7 +514,9 @@ function edgeControls() {
         : edgeTool === 'eraseEdge'
           ? 'Brush over a correction to restore the regular feather.'
           : edgeTool
-            ? 'Paint over ghost outlines inside the mask. Hold Space to pan.'
+            ? $('penOptions').hidden
+              ? 'Paint over ghost outlines inside the mask. Hold Space to pan.'
+              : 'Paint over ghost outlines inside the mask.'
             : 'Original showing through? Brush with Keep edit to remove feather locally.',
   );
 }
@@ -537,23 +539,41 @@ function stepEdge(from, to) {
 $('edgeUndo').onclick = () => stepEdge(latest.strokes, latest.redo);
 $('edgeRedo').onclick = () => stepEdge(latest.redo, latest.strokes);
 
-function addEdgePoint(e) {
+function addEdgePoints(samples) {
+  const { box } = edgeTarget();
+  const { radius, points } = edgeStroke;
+  const start = points.length;
+  for (const sample of samples) {
+    const x = (sample.x - ox) / scale - box.x,
+      y = (sample.y - oy) / scale - box.y,
+      r = radius * sample.factor;
+    const [prevX, prevY, prevR] = points.at(-1) ?? [x, y, r];
+    if (points.length && Math.hypot(prevX - x, prevY - y, prevR - r) < r * 0.04) continue;
+    points.push([x, y, r]);
+  }
+  if (points.length > start) paintEdgeRegion(points, Math.max(0, start - 1));
+}
+// Composite the affected region once per batch, or restore it on cancellation.
+function paintEdgeRegion(points, start) {
   const target = edgeTarget();
   const { box, strokes } = target;
-  const { radius, points } = edgeStroke;
-  const x = (e.offsetX - ox) / scale - box.x,
-    y = (e.offsetY - oy) / scale - box.y;
-  const [prevX, prevY] = points.at(-1) ?? [x, y];
-  if (points.length && Math.hypot(prevX - x, prevY - y) < radius * 0.04) return;
-  points.push([x, y]);
-  // Paint the live segment at photo resolution without rebuilding the
-  // entire composite on each pointer move.
-  const u = Math.max(0, Math.floor(Math.min(prevX, x) - radius));
-  const v = Math.max(0, Math.floor(Math.min(prevY, y) - radius));
-  const w = Math.min(box.w, Math.ceil(Math.max(prevX, x) + radius)) - u;
-  const h = Math.min(box.h, Math.ceil(Math.max(prevY, y) + radius)) - v;
+  let left = box.w,
+    top = box.h,
+    right = 0,
+    bottom = 0;
+  for (let i = start; i < points.length; i++) {
+    const [x, y, r] = points[i];
+    left = Math.min(left, x - r);
+    top = Math.min(top, y - r);
+    right = Math.max(right, x + r);
+    bottom = Math.max(bottom, y + r);
+  }
+  const u = Math.max(0, Math.floor(left));
+  const v = Math.max(0, Math.floor(top));
+  const w = Math.min(box.w, Math.ceil(right)) - u;
+  const h = Math.min(box.h, Math.ceil(bottom)) - v;
   if (w <= 0 || h <= 0) return;
-  const pending = [...strokes, edgeStroke];
+  const pending = edgeStroke ? [...strokes, edgeStroke] : strokes;
   const region = { x: box.x + u, y: box.y + v, w, h };
   if (layerMode) {
     recompose(
@@ -565,16 +585,17 @@ function addEdgePoint(e) {
     const { feather, inset, match } = blendSettings();
     target.blend.composite(crop.data, feather, inset, match, 1, pending, { x: u, y: v, w, h });
     result.getContext('2d').putImageData(crop, region.x, region.y);
-    saved = false;
   }
 }
-function finishEdge() {
+function finishEdge(cancelled) {
   const path = edgeStroke;
   edgeStroke = null;
+  if (cancelled) return paintEdgeRegion(path.points, 0);
   if (layerMode) {
     const layer = activeLayer();
     updateLayer(layer, { strokes: [...layer.strokes, path] });
   } else {
+    saved = false;
     latest.strokes.push(path);
     latest.redo = [];
   }
@@ -660,6 +681,13 @@ function controls() {
   $('settingsButton').disabled = busy || importing || $('account').disabled;
   $('prompt').disabled = busy;
   edgeControls();
+  const slider = $(result || layerMode ? 'edgeSize' : 'size');
+  if (slider.nextElementSibling !== $('penOptions')) slider.after($('penOptions'));
+  $('touchHint').textContent = t(
+    $('finger').checked
+      ? 'Use two fingers to pan and zoom.'
+      : 'Draw with Apple Pencil. Drag with a finger to pan or pinch to zoom.',
+  );
   screen.style.cursor = space || (locked && !(edgeTool && canRefine())) ? 'grab' : 'crosshair';
 }
 function render() {
@@ -691,7 +719,10 @@ function render() {
   }
   const refining = edgeTool && canRefine();
   if (pointer && !space && !job && (refining || (!result && !layerMode))) {
-    const radius = (Number($(refining ? 'edgeSize' : 'size').value) * scale) / 2;
+    const radius =
+      pointer.radius != null
+        ? pointer.radius * scale
+        : (Number($(refining ? 'edgeSize' : 'size').value) * scale) / 2;
     ctx.beginPath();
     ctx.arc(pointer.x, pointer.y, radius, 0, Math.PI * 2);
     if (refining) {
@@ -705,16 +736,26 @@ function render() {
     ctx.strokeStyle = (refining ? edgeTool === 'eraseEdge' : erase) ? '#fff' : '#ff9379';
     ctx.stroke();
   }
-  $('fit').textContent = zoom === 1 ? t('Fit') : Math.round(scale * 100) + '%';
+  const label = zoom === 1 ? t('Fit') : Math.round(scale * 100) + '%';
+  if ($('fit').textContent !== label) $('fit').textContent = label;
 }
 new ResizeObserver(render).observe(stage);
+// Anchor the image to the initial midpoint. Fingers report their moves
+// separately, so clamping an intermediate frame must not shift the anchor.
+function startGesture(from) {
+  const startZoom = zoom;
+  const x = cx + stage.clientWidth / 2 - from.x;
+  const y = cy + stage.clientHeight / 2 - from.y;
+  return (to) => {
+    if (stroke || edgeStroke) return;
+    zoom = Math.max(1, Math.min(50, (startZoom * to.span) / from.span));
+    cx = zoom === 1 ? 0 : (x * zoom) / startZoom + to.x - stage.clientWidth / 2;
+    cy = zoom === 1 ? 0 : (y * zoom) / startZoom + to.y - stage.clientHeight / 2;
+    render();
+  };
+}
 function magnify(f, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
-  const next = Math.max(1, Math.min(50, zoom * f));
-  cx = ((cx + stage.clientWidth / 2 - x) * next) / zoom + x - stage.clientWidth / 2;
-  cy = ((cy + stage.clientHeight / 2 - y) * next) / zoom + y - stage.clientHeight / 2;
-  zoom = next;
-  if (zoom === 1) cx = cy = 0;
-  render();
+  startGesture({ x, y, span: 1 })({ x, y, span: f });
 }
 $('plus').onclick = () => magnify(1.35);
 $('minus').onclick = () => magnify(1 / 1.35);
@@ -741,20 +782,32 @@ $('size').oninput = () => {
 };
 
 function paint(s, i) {
-  const [x, y] = s.points[i];
+  const [x, y, r] = s.points[i];
+  const [ax, ay, ar] = s.points[i - 1] ?? s.points[i];
   maskCtx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
   maskCtx.fillStyle = maskCtx.strokeStyle = '#ff4337';
-  maskCtx.lineWidth = s.size;
-  maskCtx.lineCap = 'round';
   maskCtx.beginPath();
-  if (i) {
-    maskCtx.moveTo(...s.points[i - 1]);
+  if (i && ar === r) {
+    maskCtx.lineWidth = r * 2;
+    maskCtx.lineCap = 'round';
+    maskCtx.moveTo(ax, ay);
     maskCtx.lineTo(x, y);
     maskCtx.stroke();
-  } else {
-    maskCtx.arc(x, y, s.size / 2, 0, Math.PI * 2);
-    maskCtx.fill();
+    return;
   }
+  // Join the two round tips along their common tangents, including fast
+  // changes in pressure where one disk contains the other.
+  const distance = Math.hypot(x - ax, y - ay);
+  if (distance <= Math.abs(ar - r)) {
+    if (ar > r) return;
+    maskCtx.arc(x, y, r, 0, Math.PI * 2);
+  } else {
+    const angle = Math.atan2(y - ay, x - ax);
+    const spread = Math.acos((ar - r) / distance);
+    maskCtx.arc(ax, ay, ar, angle + spread, angle - spread);
+    maskCtx.arc(x, y, r, angle - spread, angle + spread);
+  }
+  maskCtx.fill();
 }
 // An eraser can remove the last selected pixel without removing the brush
 // stroke from history. Scan only the area the brush could have reached.
@@ -763,13 +816,13 @@ function selectedPixels() {
     top = mask.height,
     right = 0,
     bottom = 0;
-  for (const { points, size, erase } of edits) {
+  for (const { points, erase } of edits) {
     if (erase) continue;
-    for (const [x, y] of points) {
-      left = Math.min(left, Math.floor(x - size / 2));
-      top = Math.min(top, Math.floor(y - size / 2));
-      right = Math.max(right, Math.ceil(x + size / 2));
-      bottom = Math.max(bottom, Math.ceil(y + size / 2));
+    for (const [x, y, r] of points) {
+      left = Math.min(left, Math.floor(x - r));
+      top = Math.min(top, Math.floor(y - r));
+      right = Math.max(right, Math.ceil(x + r));
+      bottom = Math.max(bottom, Math.ceil(y + r));
     }
   }
   left = Math.max(left, 0);
@@ -789,59 +842,87 @@ function replay() {
   render();
   controls();
 }
-function addPoint(e) {
-  stroke.points.push([(e.offsetX - ox) / scale, (e.offsetY - oy) / scale]);
-  paint(stroke, stroke.points.length - 1);
+const toolbars = document.querySelectorAll('header, aside, footer, #views');
+const finger = $('finger'),
+  pressure = $('pressure');
+$('penOptions').hidden = !navigator.maxTouchPoints && !matchMedia('(any-pointer: coarse)').matches;
+for (const input of [finger, pressure]) {
+  const key = 'inpaint-' + input.id;
+  input.checked = localStorage.getItem(key) !== 'false';
+  input.onchange = () => {
+    localStorage.setItem(key, String(input.checked));
+    controls();
+  };
 }
-screen.onpointerdown = (e) => {
-  if (stroke || edgeStroke || pan || e.button > 1) return;
-  screen.setPointerCapture(e.pointerId);
-  if (edgeTool && canRefine() && !space && e.button === 0) {
-    edgeStroke = {
-      id: e.pointerId,
-      points: [],
-      radius: Number($('edgeSize').value) / 2,
-      erase: edgeTool === 'eraseEdge',
-    };
-    addEdgePoint(e);
+document.addEventListener(
+  'pointerdown',
+  function detectPen(e) {
+    if (e.pointerType !== 'pen' || e.target.closest('#penOptions')) return;
+    document.removeEventListener('pointerdown', detectPen, true);
+    $('penOptions').hidden = false;
+    if (localStorage.getItem('inpaint-finger') === null) {
+      finger.checked = false;
+      finger.onchange();
+    }
+  },
+  true,
+);
+
+bindCanvas(screen, {
+  finger,
+  pressure,
+  begin() {
+    if (space || job || importing) return false;
+    if (edgeTool && canRefine()) {
+      edgeStroke = {
+        points: [],
+        radius: Number($('edgeSize').value) / 2,
+        erase: edgeTool === 'eraseEdge',
+      };
+    } else if (!result && !layerMode) {
+      stroke = { points: [], radius: Number($('size').value) / 2, erase };
+    } else return false;
+    // A second contact must not switch layers or tools under an active stroke.
+    for (const bar of toolbars) bar.inert = true;
+    $('generate').disabled = true;
+    return true;
+  },
+  draw(samples) {
+    if (edgeStroke) addEdgePoints(samples);
+    else
+      for (const { x, y, factor } of samples) {
+        stroke.points.push([
+          (x - ox) / scale,
+          (y - oy) / scale,
+          Math.min(stroke.radius, Math.max(1, stroke.radius * factor)),
+        ]);
+        paint(stroke, stroke.points.length - 1);
+      }
+    pointer = { ...samples.at(-1), radius: (stroke ?? edgeStroke).points.at(-1)[2] };
     render();
-    return;
-  }
-  if (space || e.button === 1 || job || result || layerMode || importing) {
-    pan = { x: e.clientX - cx, y: e.clientY - cy, id: e.pointerId };
-    return;
-  }
-  $('generate').disabled = true;
-  stroke = { size: Number($('size').value), erase, points: [], id: e.pointerId };
-  addPoint(e);
-  render();
-};
-screen.onpointermove = (e) => {
-  pointer = { x: e.offsetX, y: e.offsetY };
-  if (pan?.id === e.pointerId) {
-    cx = e.clientX - pan.x;
-    cy = e.clientY - pan.y;
-  }
-  if (stroke?.id === e.pointerId) addPoint(e);
-  if (edgeStroke?.id === e.pointerId) addEdgePoint(e);
-  render();
-};
-screen.onlostpointercapture = (e) => {
-  if (edgeStroke?.id === e.pointerId) finishEdge();
-  if (stroke?.id === e.pointerId) {
-    edits.push(stroke);
-    if (!hasMask || stroke.erase) hasMask = selectedPixels();
-    stroke = null;
-    future = [];
-  }
-  if (pan?.id === e.pointerId) pan = null;
-  render();
-  controls();
-};
-screen.onpointerleave = () => {
-  pointer = null;
-  render();
-};
+  },
+  finish(cancelled) {
+    for (const bar of toolbars) bar.inert = false;
+    pointer = null;
+    if (edgeStroke) finishEdge(cancelled);
+    else {
+      const path = stroke;
+      stroke = null;
+      if (cancelled) return replay();
+      edits.push(path);
+      if (!hasMask || path.erase) hasMask = selectedPixels();
+      future = [];
+    }
+    render();
+    controls();
+  },
+  hover(point) {
+    if (!point && !pointer) return;
+    pointer = point;
+    render();
+  },
+  startGesture,
+});
 $('undo').onclick = () => {
   future.push(edits.pop());
   replay();
@@ -1110,7 +1191,7 @@ window.onbeforeunload = (e) => {
   }
 };
 async function openPhoto(file) {
-  if (!file || job || importing || edgeStroke) return;
+  if (!file || job || importing || stroke || edgeStroke) return;
   if (unsaved() && !confirm(t('Open another photo and discard unsaved edits?'))) return;
   importing = true;
   controls();
@@ -1427,7 +1508,7 @@ $('save').onclick = () => {
   }, 'image/png');
 };
 window.onkeydown = (e) => {
-  if (document.querySelector('dialog[open]')) return;
+  if (stroke || edgeStroke || document.querySelector('dialog[open]')) return;
   if (e.target.tagName === 'SELECT' || e.target.id === 'layerName') return;
   if (e.target.tagName === 'TEXTAREA') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('generate').click();

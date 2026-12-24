@@ -109,6 +109,14 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 
 可以撤销最近 50 次图层操作。图层数量没有固定上限，但大面积修改会占用更多内存。
 
+## 在 iPad 上用 Apple Pencil
+
+按下方「可选的 Mac 启动器和设备共享」设置共享，在 iPad 的 Safari 中打开共享链接，再选择照片。
+
+- 第一次使用 Apple Pencil 时，编辑器会自动关闭 **手指绘制**，避免手掌画出多余的笔画。抬笔后，单指拖动画布，双指捏合缩放。点击缩放百分比可让照片重新适应窗口。
+- **笔压控制粗细** 默认开启。轻压画细线，用力时最宽可达到滑块设定的大小。蒙版画笔、橡皮擦和局部羽化都支持笔压。关闭这个选项或使用没有压感的笔时，笔画保持固定宽度。浏览器支持悬停时，可以在落笔前预览笔刷范围。
+- 也可以重新打开 **手指绘制**，用单指涂抹、双指移动和缩放。浏览器会记住这两个选项。
+
 ## 快捷键
 
 - 按 **B** 使用画笔，按 **E** 使用橡皮擦。按 **[** 和 **]** 调整画笔大小。
@@ -154,5 +162,5 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/pencil.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。安装 Playwright 的 WebKit 后，还可用 `node Tests/pencil.mjs --webkit` 检查模拟笔压和触控手势。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。
