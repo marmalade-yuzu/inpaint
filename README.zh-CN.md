@@ -72,9 +72,17 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 1. 点击生成，等到出现 **转到后台**。此时服务器已保存任务，可以直接关闭网页，也可以点 **转到后台** 继续编辑或提交下一条。任务按顺序执行。请保持运行 Inpaint 的电脑唤醒，保持服务和所需的代理运行。
 2. 在顶部打开 **任务**（小屏幕上是列表图标），可以查看进度、取消排队中或正在运行的任务。完成后点 **打开结果**，无需再次生成就能对比、调整边缘和保存原尺寸 PNG。后台任务不会覆盖正在编辑的照片。
 3. 服务停止会中断未完成的任务。重新启动后，点 **恢复输入** 可取回提交时的画面、笔画、描述和参考图。再次点击生成才会重试，可能消耗额度。
-4. 本机默认发送完成或失败的桌面通知，即使网页已关闭。可在 **任务** 中关闭后续通知。系统设置可能屏蔽通知，Linux 桌面需要 `notify-send`。远程 HTTPS 页面可在支持的浏览器中开启通知，需保持标签页打开。局域网 HTTP 页面仅提供页内提醒。
+4. 本机默认发送完成或失败的桌面通知，即使网页已关闭。可在 **任务** 中关闭后续通知。系统设置可能屏蔽通知，Linux 桌面需要 `notify-send`。局域网 HTTP 页面仅提供页内提醒。
 
 每种访问方式的任务记录独立。本机重新启动 Inpaint 后仍可查看本机任务。Tailscale 使用相同的登录身份。局域网设备重新配对时，需使用之前的浏览器和地址，并保留网站数据。
+
+### 在 iPad 上接收 Web Push
+
+1. 在运行 Inpaint 的 Mac 上点 **连接设备**，用 iPad 的 Safari 打开 Tailscale **HTTPS** 链接。需要 [iPadOS 16.4 或更高版本](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)。
+2. 轻点 **分享 → 添加到主屏幕**。如果有 **作为网页 App 打开** 选项，请开启。添加后从主屏幕图标打开 Inpaint。
+3. 在 **任务** 中勾选 **向此设备推送任务通知**，允许通知。点 **发送测试通知** 可以检查设置，不消耗生成额度。取消勾选即可关闭这台设备的推送。
+
+以后用同一 Tailscale 账号和地址提交任务，即使在普通 Safari 中提交后关掉浏览器，iPad 也能收到完成或失败通知。轻点通知即可打开任务列表。请保持 Mac 上的 Inpaint 运行并联网。服务器会保存每台设备的订阅信息，通过浏览器的推送服务发送加密通知。通知不含图片、文件名或提示词。
 
 ## 使用参考图
 
@@ -173,5 +181,5 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/pencil.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs`、`node Tests/jobs.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。安装 Playwright 的 WebKit 后，还可用 `node Tests/pencil.mjs --webkit` 检查模拟笔压和触控手势。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/pencil.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs`、`node Tests/jobs.mjs`、`node Tests/push.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。安装 Playwright 的 WebKit 后，还可用 `node Tests/pencil.mjs --webkit`、`node Tests/jobs.mjs --webkit` 和 `node Tests/push.mjs --webkit` 检查手势、后台任务和模拟推送订阅。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

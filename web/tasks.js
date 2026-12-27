@@ -1,4 +1,5 @@
 import { t } from './language.js';
+import { setupPush } from './push.js';
 
 const $ = (id) => document.getElementById(id);
 const labels = {
@@ -16,7 +17,8 @@ export function setupTasks({ request, local, open, update, canOpen }) {
   const dialog = $('jobsDialog'),
     list = $('jobList'),
     notify = $('taskNotify');
-  const browserAlerts = !local && window.isSecureContext && 'Notification' in window;
+  const push = setupPush(request, show);
+  const browserAlerts = !push && !local && window.isSecureContext && 'Notification' in window;
   // The local launcher can choose a different port on every restart.
   const muted = 'inpaint_task_alerts=off';
   const preference = 'inpaint-browser-alerts';
@@ -30,6 +32,7 @@ export function setupTasks({ request, local, open, update, canOpen }) {
   let noticeText = '';
 
   function options() {
+    if (push) return push.render();
     $('notifyLabel').textContent = t(
       local ? 'Desktop alerts for new tasks' : 'Browser alerts for new tasks',
     );
@@ -46,10 +49,13 @@ export function setupTasks({ request, local, open, update, canOpen }) {
           ? 'Allow notifications in your browser settings to enable alerts.'
           : browserAlerts
             ? 'Keep this tab open for browser alerts.'
-            : 'Only in-page alerts are available here.',
+            : location.protocol === 'http:'
+              ? 'For Web Push, open the Tailscale HTTPS link from Devices.'
+              : 'Only in-page alerts are available here.',
     );
   }
   notify.onchange = async () => {
+    if (push) return push.change();
     if (browserAlerts && notify.checked && Notification.permission !== 'granted') {
       try {
         notify.checked = (await Notification.requestPermission()) === 'granted';
@@ -89,7 +95,7 @@ export function setupTasks({ request, local, open, update, canOpen }) {
           alert.close();
         };
       } catch {
-        // Some mobile browsers expose Notification but require push delivery.
+        // Leave the in-page alert visible if the browser blocks delivery.
       }
     }
   }
@@ -220,6 +226,14 @@ export function setupTasks({ request, local, open, update, canOpen }) {
     refresh();
   }
   $('jobsButton').onclick = $('jobNotice').onclick = show;
+  // A notification can launch a new window or navigate an existing app.
+  function openFromPush() {
+    if (location.protocol !== 'https:' || location.hash !== '#tasks') return;
+    history.replaceState(null, '', '/');
+    show();
+  }
+  addEventListener('hashchange', openFromPush);
+  openFromPush();
   $('closeJobs').onclick = () => dialog.close();
   dialog.oncancel = (e) => {
     if (loading) e.preventDefault();
@@ -243,6 +257,7 @@ export function setupTasks({ request, local, open, update, canOpen }) {
       refresh();
     },
     language() {
+      push?.language();
       options();
       $('jobNotice').textContent = t(noticeText);
       showError(error);

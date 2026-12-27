@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { webPush } from './webpush.mjs';
 
 const week = 7 * 86400000;
 const interrupted = 'Inpaint stopped before this edit finished. Open the input to try again.';
@@ -11,7 +12,7 @@ const privateFile = { flag: 'wx', mode: 0o600 };
 
 // Only metadata goes in SQLite. Keep full-resolution images off the JS heap
 // while waiting in the queue, and publish a job only after its input is on disk.
-export async function openJobs(folder, { edit, notify, idle }) {
+export async function openJobs(folder, { edit, notify, idle, tailHost, pushFetch }) {
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const database = join(folder, 'tasks.sqlite');
   const db = new DatabaseSync(database);
@@ -26,6 +27,7 @@ export async function openJobs(folder, { edit, notify, idle }) {
       error TEXT DEFAULT '', seen INTEGER DEFAULT 0
     )
   `);
+  const push = tailHost ? webPush(db, tailHost, pushFetch) : null;
   let active,
     closed = false;
   const queue = [];
@@ -116,7 +118,7 @@ export async function openJobs(folder, { edit, notify, idle }) {
   async function run() {
     if (active || closed) return;
     while (queue.length && !closed) {
-      const { id, language } = queue.shift();
+      const { id, owner, language } = queue.shift();
       if (
         !db.prepare("UPDATE jobs SET status = 'running' WHERE id = ? AND status = 'queued'").run(id)
           .changes
@@ -152,12 +154,11 @@ export async function openJobs(folder, { edit, notify, idle }) {
       }
       if (closed) return;
       if (finish.run(status, error, id).changes) {
-        if (language) {
-          try {
-            notify(status, language);
-          } catch {
-            /* Delivery is best effort. */
-          }
+        try {
+          if (language) notify(status, language);
+          if (owner.startsWith('tail:')) push?.notify(owner, status);
+        } catch {
+          /* Delivery is best effort. */
         }
         prune();
       }
@@ -180,11 +181,12 @@ export async function openJobs(folder, { edit, notify, idle }) {
       await removeFiles(id);
       throw e;
     }
-    queue.push({ id, language });
+    queue.push({ id, owner, language });
     run().catch((e) => console.error('Task queue error', e.message));
     return find(owner, id);
   }
   return {
+    push,
     list,
     find,
     path,
@@ -205,6 +207,7 @@ export async function openJobs(folder, { edit, notify, idle }) {
     close() {
       closed = true;
       clearInterval(cleanup);
+      push?.close();
       if (active) {
         finish.run('failed', interrupted, active.id);
         active.controller.abort();

@@ -11,6 +11,24 @@ const zh = {
   'Edit failed · View tasks': '生成失败 · 查看任务',
   'Running in background · View tasks': '已转到后台 · 查看任务',
   'Desktop alerts for new tasks': '新任务结束时发送桌面通知',
+  'Push task alerts to this device': '向此设备推送任务通知',
+  'Get alerts for this Tailscale account even with the page closed.':
+    '关闭网页后也能收到这个 Tailscale 账号的任务通知。',
+  'In Safari, tap Share → Add to Home Screen. Open Inpaint from its icon, then enable alerts in Tasks.':
+    '在 Safari 中轻点「分享」→「添加到主屏幕」。从主屏幕打开 Inpaint，再到「任务」里开启推送。',
+  'Web Push needs iOS or iPadOS 16.4 or later.': '网页推送需要 iOS 或 iPadOS 16.4 及以上版本。',
+  'Allow notifications for Inpaint in Settings, then reopen the app.':
+    '请在系统设置中允许 Inpaint 发送通知，然后重新打开应用。',
+  'For Web Push, open the Tailscale HTTPS link from Devices.':
+    '需要推送通知时，请使用「连接设备」中的 Tailscale HTTPS 链接。',
+  'Send test notification': '发送测试通知',
+  'Test sent. Check Notification Center on this device.': '测试已发送，请查看这台设备的通知中心。',
+  'Test failed. Check the connection or turn alerts off and on again.':
+    '测试失败。请检查网络，或关闭推送后重新开启。',
+  'Could not update push notifications. Please try again.': '无法更新推送设置，请重试。',
+  'Could not connect to the notification service.': '无法连接到通知服务。',
+  'Connecting…': '正在连接…',
+  Retry: '重试',
   'Browser alerts for new tasks': '新任务结束时发送浏览器通知',
   'Alerts appear on this computer, even with this tab closed. System settings may block them.':
     '关闭标签页后，这台电脑仍可收到通知。请确保系统允许通知。',

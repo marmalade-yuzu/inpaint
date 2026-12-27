@@ -72,9 +72,17 @@ Click **Quick tour** at the top to replay it. On a small screen, tap the play ic
 1. Generate an edit and wait until **Run in background** appears. The server has now saved the task. You can close the tab or click **Run in background** to keep editing and submit another task. Tasks run in order. Keep the server computer awake with Inpaint and any required proxy running.
 2. Open **Tasks** in the header (the list icon on small screens) to track progress or cancel queued and running edits. Choose **Open result** to compare, blend and export a full-size PNG without generating again. Background results leave your current work untouched.
 3. Stopping the server interrupts unfinished tasks. After restarting Inpaint, choose **Open input** to recover the submitted photo, brush strokes, prompt and references. Generating again is a manual step that may use more credits.
-4. Local edits trigger desktop alerts on success or failure, even with the tab closed. Turn off alerts for future edits in **Tasks**. System settings can block them. Linux desktops require `notify-send`. On remote HTTPS connections, supported browsers can show optional notifications while the tab stays open. LAN HTTP connections show in-page alerts only.
+4. Local edits trigger desktop alerts on success or failure, even with the tab closed. Turn off alerts for future edits in **Tasks**. System settings can block them. Linux desktops require `notify-send`. LAN HTTP connections show in-page alerts only.
 
 Each access method has a separate task list. Reopening the local launcher restores local tasks. For Tailscale, use the same login. On LAN, pair again with the same browser and address and keep the site’s stored data.
+
+### Get Web Push alerts on iPad
+
+1. On the Mac running Inpaint, open **Devices**. Open the Tailscale **HTTPS** link in Safari on an iPad running [iPadOS 16.4 or later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+2. Tap **Share → Add to Home Screen**. Turn on **Open as Web App** if offered. Launch Inpaint from the new icon.
+3. In **Tasks**, check **Push task alerts to this device** and allow notifications. Use **Send test notification** to check delivery without generating an image or using credits. Uncheck the box to stop alerts on this device.
+
+Edits submitted to the same address with the same Tailscale account can trigger success or failure alerts even if you submitted them in regular Safari and closed the browser. Tap an alert to open Tasks. Keep Inpaint running on the Mac with internet access. The server stores each device’s subscription and sends encrypted alerts through the browser’s push service. Alerts omit images, filenames and prompts.
 
 ## Use reference photos
 
@@ -173,5 +181,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/pencil.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs`, `node Tests/jobs.mjs` and `node Tests/presets.mjs`. These tests use simulated edits. With Playwright WebKit installed, run `node Tests/pencil.mjs --webkit` to check simulated pen and touch gestures in WebKit too.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/pencil.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs`, `node Tests/jobs.mjs`, `node Tests/push.mjs` and `node Tests/presets.mjs`. These tests use simulated edits. With Playwright WebKit installed, run `node Tests/pencil.mjs --webkit`, `node Tests/jobs.mjs --webkit` and `node Tests/push.mjs --webkit` to check gestures, tasks and simulated push subscriptions in WebKit.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

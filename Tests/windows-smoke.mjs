@@ -97,6 +97,9 @@ try {
     ['/presets.js', 'Makeup'],
     ['/tour.js', 'startTour'],
     ['/tasks.js', 'setupTasks'],
+    ['/push.js', 'setupPush'],
+    ['/sw.js', 'showNotification'],
+    ['/manifest.webmanifest', 'standalone'],
     ['/language.js', '新手引导'],
   ]) {
     const response = await get(file);

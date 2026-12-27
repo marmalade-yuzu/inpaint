@@ -3,9 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-title" content="Inpaint" />
     <title>Inpaint</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="icon" href="data:," />
   </head>
   <body>
     <header>
@@ -398,7 +402,8 @@
       <p id="noJobs">No tasks yet. Generate an edit to get started.</p>
       <div id="jobOptions">
         <label><input type="checkbox" id="taskNotify" /><span id="notifyLabel"></span></label>
-        <small id="notifyHelp"></small>
+        <small id="notifyHelp" role="status"></small>
+        <button id="testPush" class="light" hidden>Send test notification</button>
         <small
           >Inpaint keeps the latest 20 finished tasks for up to 7 days. Save a PNG to keep a
           copy.</small

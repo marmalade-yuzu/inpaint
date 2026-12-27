@@ -21,6 +21,12 @@ const files = {
   '/style.css': 'style.css',
   '/app.js': 'app.js',
   '/tasks.js': 'tasks.js',
+  '/push.js': 'push.js',
+  '/sw.js': 'sw.js',
+  '/manifest.webmanifest': 'manifest.webmanifest',
+  '/apple-touch-icon.png': 'apple-touch-icon.png',
+  '/icon-192.png': 'icon-192.png',
+  '/icon-512.png': 'icon-512.png',
   '/input.js': 'input.js',
   '/language.js': 'language.js',
   '/presets.js': 'presets.js',
@@ -36,6 +42,8 @@ const types = {
   html: 'text/html',
   js: 'text/javascript',
   css: 'text/css',
+  webmanifest: 'application/manifest+json',
+  png: 'image/png',
 };
 function decode(value) {
   if (typeof value !== 'string') throw Error('Expected a PNG image.');
@@ -205,6 +213,8 @@ export async function start(
       return providers.get(input.provider).edit({ ...editInput(input), signal, onProgress });
     },
     notify: config.notify ?? notifyCompletion,
+    tailHost: config.tailHost,
+    pushFetch: config.pushFetch,
     idle: scheduleQuit,
   });
   const authorize = accessPolicy(config, token);
@@ -319,6 +329,41 @@ export async function start(
       }
       const owner = taskOwner(route, req);
       const json = (status, data) => reply(status, JSON.stringify(data), 'application/json');
+      if (req.url.startsWith('/push/')) {
+        if (route !== 'tail') return reply(403, 'Forbidden');
+        const { push } = jobs;
+        if (req.url === '/push/key' && req.method === 'GET')
+          return json(200, { publicKey: push.publicKey });
+        if (!['/push/subscription', '/push/test'].includes(req.url)) return reply(404, 'Not found');
+        if (req.method !== 'POST' && !(req.method === 'DELETE' && req.url === '/push/subscription'))
+          return reply(405, 'Method not allowed');
+        if (Number(req.headers['content-length']) > 8192)
+          return reply(413, 'Invalid subscription.');
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+          return reply(400, 'Invalid subscription.');
+        let body;
+        try {
+          const chunks = [];
+          let bytes = 0;
+          for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+            bytes += chunk.length;
+            if (bytes > 8192) return reply(413, 'Invalid subscription.');
+            chunks.push(chunk);
+          }
+          body = JSON.parse(Buffer.concat(chunks));
+        } catch {
+          return reply(400, 'Invalid subscription.');
+        }
+        if (req.method === 'POST' && req.url === '/push/subscription') {
+          if (!push.subscribe(owner, body?.subscription, body?.language))
+            return reply(400, 'Invalid subscription.');
+        } else {
+          if (typeof body?.endpoint !== 'string') return reply(400, 'Invalid subscription.');
+          if (req.method === 'DELETE') push.unsubscribe(owner, body.endpoint);
+          else if (!(await push.test(owner, body.endpoint))) return reply(502, 'Test push failed.');
+        }
+        return reply(204, '');
+      }
       if (req.url === '/jobs' && req.method === 'GET') {
         jobs.recover();
         return json(200, jobs.list(owner));
@@ -438,7 +483,12 @@ export async function start(
         progress = '';
       }
     } catch (e) {
-      reply(500, req.url.startsWith('/jobs') ? 'Could not process this task.' : e.message);
+      reply(
+        500,
+        req.url.startsWith('/jobs') || req.url.startsWith('/push/')
+          ? 'Could not process this task.'
+          : e.message,
+      );
     }
   };
   async function listen(ip, port) {
