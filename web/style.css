@@ -1039,3 +1039,183 @@ html:has(#tour[open]) {
 #tip.whole {
   color: #8a3e28;
 }
+
+#jobsButton {
+  position: relative;
+  font-size: 13px;
+}
+#jobsButton svg {
+  display: block;
+}
+#jobCount {
+  position: absolute;
+  top: -5px;
+  left: 16px;
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  color: white;
+  background: #424749;
+}
+#jobCount.new {
+  background: #b83d29;
+}
+#jobNotice {
+  position: fixed;
+  z-index: 2;
+  bottom: 12px;
+  left: 16px;
+  max-width: 90vw;
+  width: max-content;
+  padding: 12px 18px;
+  color: #fff;
+  background: #252829;
+  box-shadow: 0 4px 16px #23252724;
+  font-size: 13px;
+}
+#jobsDialog {
+  width: min(570px, 94vw);
+  padding: clamp(15px, 4vw, 24px);
+}
+#closeJobs {
+  color: #585a5a;
+  font-size: 23px;
+  line-height: 1;
+}
+#jobsDialog .jobsHelp {
+  margin: 2px 0 18px;
+  font-size: 13px;
+}
+#jobList {
+  max-height: 48dvh;
+  overflow: auto;
+}
+#jobError,
+.jobRow[data-status='failed'] .jobState {
+  color: #9a3324;
+  overflow-wrap: anywhere;
+}
+#noJobs {
+  padding: 24px 10px;
+  text-align: center;
+}
+.jobRow {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jobDescription {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.jobDescription strong,
+.jobDescription small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jobState {
+  font-size: 13px;
+  color: #636464;
+  line-height: 1.4;
+}
+.jobRow.unread .jobState::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.jobRow[data-status='completed'] .jobState {
+  color: #23634d;
+}
+.jobRow[data-status='running'] .jobState {
+  color: #a43c27;
+}
+.jobRow .openJob {
+  padding: 0 10px;
+  height: 34px;
+}
+.deleteJob {
+  color: var(--muted);
+}
+#jobOptions {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 16px;
+  display: grid;
+  gap: 6px;
+}
+#jobOptions label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+#taskNotify {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: #222426;
+}
+#loading {
+  max-width: calc(100% - 18px);
+  width: max-content;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#loading i {
+  flex: none;
+}
+#background {
+  color: #246550;
+  background: #edf5f2;
+}
+#retention {
+  margin-top: 6px;
+}
+aside.recovering #retention,
+aside.layerMode #retention {
+  display: none;
+}
+@media (max-width: 1020px) {
+  .jobsLabel {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  #jobsButton {
+    order: -2;
+  }
+}
+@media (max-width: 760px) {
+  #loading,
+  #jobNotice {
+    position: fixed;
+    z-index: 2;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  body:has(#loading:not([hidden])) #jobNotice {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  header .language {
+    padding: 7px 4px;
+  }
+  .jobRow {
+    gap: 3px;
+  }
+}

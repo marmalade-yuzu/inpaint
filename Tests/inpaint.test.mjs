@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropBounds, prepareBlend, backgroundShift } from '../web/pixels.js';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 import { pngHeader } from '../images.mjs';
 
 test('crop includes context, clamps at each edge, and rejects empty masks', () => {

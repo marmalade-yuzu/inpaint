@@ -2,7 +2,7 @@ import { chromium } from '../.build/node_modules/playwright/index.mjs';
 import pngjs from '../.build/node_modules/pngjs/lib/png.js';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 const { PNG } = pngjs;
 function solid(width, color) {

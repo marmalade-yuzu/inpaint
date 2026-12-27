@@ -42,6 +42,10 @@
           <path d="M10 8l6 4-6 4z" fill="currentColor" /></svg
         ><span>Quick tour</span>
       </button>
+      <button id="jobsButton" aria-haspopup="dialog" title="Tasks" aria-label="Tasks">
+        <span data-icon="tasks"></span><span class="jobsLabel">Tasks</span>
+        <span id="jobCount" hidden></span>
+      </button>
       <button id="devices" hidden>Devices</button>
       <button id="account" class="plain" title="Check ChatGPT sign-in through Codex">
         <i></i><span>Checking sign-in…</span>
@@ -117,7 +121,9 @@
             <button id="before">Before</button><button id="after" class="selected">After</button>
           </div>
           <div id="loading" hidden>
-            <i></i><span id="progress">Connecting</span><button id="cancel">Cancel</button>
+            <i></i><span id="progress" role="status">Connecting</span>
+            <button id="background" hidden>Run in background</button>
+            <button id="cancel">Cancel</button>
           </div>
         </div>
         <footer>
@@ -368,11 +374,53 @@
         </button>
         <button id="apply" class="light" hidden>Keep as layer &amp; paint again</button>
         <p class="note" id="privacy"></p>
+        <p class="note" id="retention">
+          Inpaint saves the full photo, mask, references and result on the server for up to 7 days.
+          Manage them in Tasks.
+        </p>
         <div id="error" role="alert" hidden></div>
         <div class="spacer"></div>
         <div id="help">Scroll to zoom · Hold Space to pan<br />Use [ and ] to resize the brush</div>
       </aside>
     </main>
+    <button id="jobNotice" hidden aria-live="polite"></button>
+    <dialog id="jobsDialog" aria-labelledby="jobsTitle">
+      <div class="row">
+        <h2 id="jobsTitle">Tasks</h2>
+        <span class="spacer"></span>
+        <button id="closeJobs" aria-label="Close" autofocus>×</button>
+      </div>
+      <p class="jobsHelp">
+        You can close this tab after submission. Keep Inpaint running on the server.
+      </p>
+      <div id="jobError" role="alert" hidden></div>
+      <div id="jobList"></div>
+      <p id="noJobs">No tasks yet. Generate an edit to get started.</p>
+      <div id="jobOptions">
+        <label><input type="checkbox" id="taskNotify" /><span id="notifyLabel"></span></label>
+        <small id="notifyHelp"></small>
+        <small
+          >Inpaint keeps the latest 20 finished tasks for up to 7 days. Save a PNG to keep a
+          copy.</small
+        >
+      </div>
+    </dialog>
+    <template id="jobTemplate">
+      <div class="jobRow">
+        <div class="jobDescription">
+          <strong></strong><small></small>
+          <div class="jobState"></div>
+        </div>
+        <button class="openJob light"></button>
+        <button class="cancelJob">Cancel</button>
+        <button
+          class="deleteJob"
+          title="Delete task"
+          aria-label="Delete task"
+          data-icon="trash"
+        ></button>
+      </div>
+    </template>
     <template id="layerRow">
       <div class="layer">
         <button class="visibility">

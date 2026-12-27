@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '../.build/node_modules/playwright/index.mjs';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 const browser = await chromium.launch();
 const grace = 700;

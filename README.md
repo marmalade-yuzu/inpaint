@@ -12,13 +12,13 @@ Paint an area to edit just that part of a photo. Leave the mask empty to edit th
 2. Download **Inpaint.exe** above and double-click it. It includes Node.js. You don’t need Git, PowerShell or an installer. This release is unsigned.
 3. The editor opens in your browser. Keep the small Inpaint window open. Click **Open editor** there if you need the link again.
 4. Under **Provider**, choose OpenAI for Codex, Google for Antigravity or Grok for Imagine 2.0. **Desktop** means the desktop helper connected. A working standalone CLI takes priority.
-5. **Save before closing the tab.** Five seconds after you close the last editor tab, Inpaint stops the local server, closes its small window and removes its temporary folder. Refreshing the page or keeping another editor tab open keeps the server running. To stop immediately, click **Quit** or **×** in the small Inpaint window.
+5. After the last tab closes, Inpaint finishes submitted tasks, waits five seconds, then quits and removes its temporary program files. Relaunch Inpaint to see your results in **Tasks**. Clicking **Quit** or **×** in the small window stops the server immediately and interrupts unfinished tasks.
 
 Some desktop versions do not include a compatible helper. If you see **Reconnect**, update the desktop app, sign in and click **Reconnect**. If that fails, use the CLI below.
 
 ### Other Windows options
 
-- **Windows ZIP** includes Node.js and both manuals. Extract the whole folder. Double-click **Start Inpaint.cmd** to start the server or **Check providers.cmd** to check connections. Keep the terminal open while editing. The server stops 5 seconds after the last editor tab closes. Press **Ctrl+C** to stop immediately.
+- **Windows ZIP** includes Node.js and both manuals. Extract the whole folder. Double-click **Start Inpaint.cmd** to start the server or **Check providers.cmd** to check connections. Keep the terminal open while editing. When the last tab closes, the server finishes pending tasks and stops five seconds later. Press **Ctrl+C** to stop immediately.
 - **Git checkout** needs [Node.js 24](https://nodejs.org/en/download). Run `git pull` in the Inpaint folder to update. In PowerShell, run `& ".\Start Inpaint.ps1"` or `& ".\Start Inpaint.ps1" -CheckProviders`. If scripts are restricted, run `node .\server.mjs --open` or `node .\scripts\check-providers.mjs` directly. No policy changes are needed. On Windows, both launch scripts and `--open` quit automatically. To keep the server running between visits, run `node server.mjs` without `--open` and open the printed link.
 
 ## Set up a CLI on Mac, Linux or Windows
@@ -65,7 +65,16 @@ Click **Quick tour** at the top to replay it. On a small screen, tap the play ic
 
 **To edit the whole photo**, skip the brush and describe your change, then choose **Edit whole photo**. Clearing the mask, erasing the last mark or undoing all marks also switches to this mode. Inpaint sends the entire frame to the provider, up to 2048 pixels on the long side. The saved PNG keeps the original dimensions. You can keep the result as a layer and adjust its opacity.
 
-**Save before you refresh, close the tab or open another photo.** These actions clear the layers and history. The PNG is one flat image. It includes the visible layers and the current preview, even while you look at Before. It does not store layers or camera details.
+**Save any later adjustments before leaving.** Layers, undo history and adjustments made after generation stay in this tab. The PNG is one flat image. It includes the visible layers and the current preview, even while you look at Before. It does not store layers or camera details.
+
+## Background edits and notifications
+
+1. Generate an edit and wait until **Run in background** appears. The server has now saved the task. You can close the tab or click **Run in background** to keep editing and submit another task. Tasks run in order. Keep the server computer awake with Inpaint and any required proxy running.
+2. Open **Tasks** in the header (the list icon on small screens) to track progress or cancel queued and running edits. Choose **Open result** to compare, blend and export a full-size PNG without generating again. Background results leave your current work untouched.
+3. Stopping the server interrupts unfinished tasks. After restarting Inpaint, choose **Open input** to recover the submitted photo, brush strokes, prompt and references. Generating again is a manual step that may use more credits.
+4. Local edits trigger desktop alerts on success or failure, even with the tab closed. Turn off alerts for future edits in **Tasks**. System settings can block them. Linux desktops require `notify-send`. On remote HTTPS connections, supported browsers can show optional notifications while the tab stays open. LAN HTTP connections show in-page alerts only.
+
+Each access method has a separate task list. Reopening the local launcher restores local tasks. For Tailscale, use the same login. On LAN, pair again with the same browser and address and keep the site’s stored data.
 
 ## Use reference photos
 
@@ -127,7 +136,9 @@ Set up sharing under “Optional Mac app and sharing” below. Open the shared l
 
 The normal launcher only accepts connections from this computer. Each friend runs a separate copy. The editor works in your browser. It checks your sign-in when you choose a provider.
 
-When you generate, the selected tool sends the crop, mask, description and references to its provider. The crop can include the whole photo. The provider may count a cancelled request. Inpaint removes its temporary input files, but the tools and providers may keep images or logs.
+When you generate, the selected tool sends the crop, mask, description and references to its provider. The crop can include the whole photo. The provider may count a cancelled request. The tools and providers may keep images or logs.
+
+To reopen tasks, the editor also saves the full-size composite at submission, strokes, crop, mask, prompt, references and generated result on the computer running Inpaint. Remote devices send the full composite to that computer even for a small edit. You can delete individual tasks and their files in **Tasks**. Each list keeps the latest 20 finished tasks. Records expire seven days after submission and are cleaned up while the server runs or when it next starts. The folders are `~/Library/Application Support/Inpaint/tasks` on Mac, `%LOCALAPPDATA%\Inpaint\tasks` on Windows and `$XDG_CONFIG_HOME/Inpaint/tasks` on Linux (by default `~/.config/Inpaint/tasks`).
 
 ## If something goes wrong
 
@@ -162,5 +173,5 @@ For the example above, run `tailscale serve --bg --https=8447 http://127.0.0.1:8
 ## Build and test from source
 
 - Run `node --test "Tests/*.test.mjs"` for local checks.
-- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/pencil.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs` and `node Tests/presets.mjs`. These tests use simulated edits. With Playwright WebKit installed, run `node Tests/pencil.mjs --webkit` to check simulated pen and touch gestures in WebKit too.
+- For browser tests, run `npm install --prefix .build playwright pngjs` and `.build/node_modules/.bin/playwright install chromium --only-shell`. Run `node Tests/browser.mjs`, `node Tests/pencil.mjs`, `node Tests/layers.mjs`, `node Tests/language.mjs`, `node Tests/tour.mjs`, `node Tests/whole.mjs`, `node Tests/auto-quit.mjs`, `node Tests/jobs.mjs` and `node Tests/presets.mjs`. These tests use simulated edits. With Playwright WebKit installed, run `node Tests/pencil.mjs --webkit` to check simulated pen and touch gestures in WebKit too.
 - Run `python scripts/windows-zip.py` with Python 3 to build the Windows ZIP under `.build/dist`. It checks the Node.js download and includes the runtime and its license. On Windows x64 the same command uses the .NET Framework C# compiler to build `Inpaint.exe` with the ZIP embedded. Run `node Tests/windows-exe.mjs` to test it without opening a browser. The Windows test uses mock CLI and desktop helpers. It does not test live image generation.

@@ -10,7 +10,13 @@ const dir = await mkdtemp(join(tmpdir(), 'Inpaint 单文件 '));
 try {
   const exe = join(dir, 'Inpaint.exe');
   await copyFile('.build/dist/Inpaint.exe', exe);
-  const env = { ...process.env, TEMP: dir, TMP: dir, INPAINT_NO_BROWSER: '1' };
+  const env = {
+    ...process.env,
+    TEMP: dir,
+    TMP: dir,
+    LOCALAPPDATA: dir,
+    INPAINT_NO_BROWSER: '1',
+  };
   for (const key of Object.keys(env)) if (key.toLowerCase() === 'path') delete env[key];
   env.PATH = join(env.SystemRoot, 'System32');
   const result = spawnSync(exe, ['--self-test'], {

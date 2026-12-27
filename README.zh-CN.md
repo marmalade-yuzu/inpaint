@@ -12,13 +12,13 @@
 2. 下载上面的 **Inpaint.exe**，双击打开。文件内含 Node.js，无需安装，也不需要 Git 或 PowerShell。此版本没有代码签名。
 3. 编辑器会在浏览器中打开。编辑时请保持 Inpaint 小窗口打开。需要重新打开网页时，点 **打开编辑器**。
 4. 在 **服务商** 中选择 OpenAI（Codex）、Google（Antigravity）或 Grok（Imagine 2.0）。看到 **桌面版** 表示已通过桌面应用的辅助程序连接。已安装并能连接的独立 CLI 会优先使用。
-5. **关闭标签页前请先保存图片。** 关闭最后一个编辑器标签页 5 秒后，Inpaint 会停止本机服务、关闭小窗口并清理临时文件夹。刷新页面或保留另一个编辑器标签页时，服务会继续运行。要立即停止，在小窗口中点 **退出** 或 **×**。
+5. 关闭最后一个编辑器标签页后，Inpaint 会等已提交的任务全部结束，再过 5 秒自动退出并清理临时程序文件。重新启动后可在 **任务** 里查看结果。点击小窗口中的 **退出** 或 **×** 会立即停止服务并中断未完成的任务。
 
 部分桌面版本没有可用的辅助程序。如果看到 **重新连接**，请更新桌面应用并登录，再点 **重新连接**。如果仍无法连接，请按下面的步骤安装 CLI。
 
 ### 其他 Windows 启动方式
 
-- **Windows 压缩包** 包含 Node.js 和中英文手册。全部解压后双击 **Start Inpaint.cmd** 启动，或双击 **Check providers.cmd** 检查连接。编辑时请保持命令窗口打开。关闭最后一个编辑器标签页 5 秒后，服务会自动停止。按 **Ctrl+C** 可立即停止。
+- **Windows 压缩包** 包含 Node.js 和中英文手册。全部解压后双击 **Start Inpaint.cmd** 启动，或双击 **Check providers.cmd** 检查连接。编辑时请保持命令窗口打开。关闭最后一个编辑器标签页后，服务会等所有任务结束，再过 5 秒自动停止。按 **Ctrl+C** 可立即停止。
 - **Git 源码版** 需要安装 [Node.js 24](https://nodejs.org/en/download)。在 Inpaint 文件夹里运行 `git pull` 更新。用 PowerShell 运行 `& ".\Start Inpaint.ps1"` 启动，或运行 `& ".\Start Inpaint.ps1" -CheckProviders` 检查连接。如果系统限制脚本运行，可以直接用 `node .\server.mjs --open` 或 `node .\scripts\check-providers.mjs`，无需修改系统策略。在 Windows 上，两种启动脚本和 `--open` 都支持自动退出。若想让服务一直运行，请直接运行 `node server.mjs`，不加 `--open`，再打开终端显示的链接。
 
 ## 在 Mac、Linux 或 Windows 上设置 CLI
@@ -65,7 +65,16 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 
 **要编辑整张照片**，不用涂抹，直接写下要求，点击 **编辑整张照片**。清空蒙版、擦掉最后一笔或撤销全部笔画也会切换到整图模式。Inpaint 会把完整画面发给服务商，长边最多 2048 像素。保存的 PNG 仍是原图尺寸。可以把结果保留为图层，调整不透明度。
 
-**刷新页面、关闭标签页或打开另一张照片前，请先保存。** 这些操作会清空图层和历史记录。PNG 会把可见图层和当前预览合成一张图片。即使正在查看修改前的画面，保存的也是修改后的结果。PNG 不保留图层和相机信息。
+**离开前请保存后续调整。** 图层、撤销历史和生成后做的调整只留在当前页面。保存 PNG 会把可见图层和当前预览合成一张图片。即使正在查看修改前的画面，保存的也是修改后的结果。PNG 不保留图层和相机信息。
+
+## 后台生成和通知
+
+1. 点击生成，等到出现 **转到后台**。此时服务器已保存任务，可以直接关闭网页，也可以点 **转到后台** 继续编辑或提交下一条。任务按顺序执行。请保持运行 Inpaint 的电脑唤醒，保持服务和所需的代理运行。
+2. 在顶部打开 **任务**（小屏幕上是列表图标），可以查看进度、取消排队中或正在运行的任务。完成后点 **打开结果**，无需再次生成就能对比、调整边缘和保存原尺寸 PNG。后台任务不会覆盖正在编辑的照片。
+3. 服务停止会中断未完成的任务。重新启动后，点 **恢复输入** 可取回提交时的画面、笔画、描述和参考图。再次点击生成才会重试，可能消耗额度。
+4. 本机默认发送完成或失败的桌面通知，即使网页已关闭。可在 **任务** 中关闭后续通知。系统设置可能屏蔽通知，Linux 桌面需要 `notify-send`。远程 HTTPS 页面可在支持的浏览器中开启通知，需保持标签页打开。局域网 HTTP 页面仅提供页内提醒。
+
+每种访问方式的任务记录独立。本机重新启动 Inpaint 后仍可查看本机任务。Tailscale 使用相同的登录身份。局域网设备重新配对时，需使用之前的浏览器和地址，并保留网站数据。
 
 ## 使用参考图
 
@@ -127,7 +136,9 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 
 默认只有本机能打开编辑器。每位朋友在自己的电脑上运行一份。选择服务商时，程序会检查登录状态。
 
-点击生成时，所选工具会把裁剪区域、蒙版、描述和参考图发给服务商。裁剪区域有时会包含整张照片。取消后仍可能消耗额度。Inpaint 会删除临时输入文件，但工具和服务商可能保留图片或日志。
+点击生成时，所选工具会把裁剪区域、蒙版、描述和参考图发给服务商。裁剪区域有时会包含整张照片。取消后仍可能消耗额度。工具和服务商可能保留图片或日志。
+
+为方便回来查看，编辑器还会把提交时的原尺寸合成画面、笔画、裁剪区域、蒙版、描述、参考图和生成结果保存在运行 Inpaint 的电脑上。即使只编辑局部，远程设备也会向这台电脑传输完整画面。可在 **任务** 中删除单条记录及其图片。每个任务列表保留最近 20 条已结束的记录，提交 7 天后过期，服务会在运行时或下次启动时清理。文件位于 Mac 的 `~/Library/Application Support/Inpaint/tasks`、Windows 的 `%LOCALAPPDATA%\Inpaint\tasks` 或 Linux 的 `$XDG_CONFIG_HOME/Inpaint/tasks`（默认 `~/.config/Inpaint/tasks`）。
 
 ## 常见问题
 
@@ -162,5 +173,5 @@ Inpaint 会自动查找程序。如果找不到，请在运行 Inpaint 的电脑
 ## 从源码构建和测试
 
 - 运行 `node --test "Tests/*.test.mjs"` 做本地检查。
-- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/pencil.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。安装 Playwright 的 WebKit 后，还可用 `node Tests/pencil.mjs --webkit` 检查模拟笔压和触控手势。
+- 浏览器测试需要先运行 `npm install --prefix .build playwright pngjs` 和 `.build/node_modules/.bin/playwright install chromium --only-shell`。然后运行 `node Tests/browser.mjs`、`node Tests/pencil.mjs`、`node Tests/layers.mjs`、`node Tests/language.mjs`、`node Tests/tour.mjs`、`node Tests/whole.mjs`、`node Tests/auto-quit.mjs`、`node Tests/jobs.mjs` 和 `node Tests/presets.mjs`。这些测试使用模拟生成结果。安装 Playwright 的 WebKit 后，还可用 `node Tests/pencil.mjs --webkit` 检查模拟笔压和触控手势。
 - 用 Python 3 运行 `python scripts/windows-zip.py`，在 `.build/dist` 中生成 Windows 压缩包。脚本会校验下载的 Node.js，并打包运行程序和许可证。在 Windows x64 上，同一命令会使用 .NET Framework 的 C# 编译器将压缩包打包为 `Inpaint.exe`。运行 `node Tests/windows-exe.mjs` 可在不打开浏览器的情况下测试。Windows 测试使用模拟账号，不会调用真实的图片生成服务。

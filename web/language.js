@@ -1,6 +1,47 @@
 // English is the source text and fallback. Never translate filenames, user
 // prompts or layer names. Presets have their own bilingual defaults.
 const zh = {
+  Tasks: '任务',
+  'Run in background': '转到后台',
+  'Submission unconfirmed. Check Tasks before trying again.':
+    '无法确认任务是否提交成功。请先查看「任务」，再决定是否重试。',
+  'Submitting… Keep this tab open.': '正在提交，请先别关闭页面…',
+  'Reconnecting…': '正在重新连接…',
+  'Edit complete · View tasks': '图片已生成 · 查看任务',
+  'Edit failed · View tasks': '生成失败 · 查看任务',
+  'Running in background · View tasks': '已转到后台 · 查看任务',
+  'Desktop alerts for new tasks': '新任务结束时发送桌面通知',
+  'Browser alerts for new tasks': '新任务结束时发送浏览器通知',
+  'Alerts appear on this computer, even with this tab closed. System settings may block them.':
+    '关闭标签页后，这台电脑仍可收到通知。请确保系统允许通知。',
+  'Allow notifications in your browser settings to enable alerts.': '请先在浏览器设置中允许通知。',
+  'Keep this tab open for browser alerts.': '要收到浏览器通知，请保持此标签页打开。',
+  'Only in-page alerts are available here.': '当前环境仅支持页面内提醒。',
+  'Inpaint saves the full photo, mask, references and result on the server for up to 7 days. Manage them in Tasks.':
+    'Inpaint 会在服务器上保存完整照片、蒙版、参考图和结果，最多保留 7 天。可在「任务」中删除。',
+  'Inpaint keeps the latest 20 finished tasks for up to 7 days. Save a PNG to keep a copy.':
+    '最近 20 条已结束的任务最多保留 7 天。想长期保留图片，请保存 PNG。',
+  'You can close this tab after submission. Keep Inpaint running on the server.':
+    '提交成功后可以关闭网页，请保持服务器上的 Inpaint 运行。',
+  'No tasks yet. Generate an edit to get started.': '还没有任务。点击生成后，任务会显示在这里。',
+  'The queue is full. Try again shortly.': '任务队列已满，请稍后再试。',
+  Queued: '排队中',
+  Running: '生成中',
+  Completed: '已完成',
+  Failed: '失败',
+  Cancelled: '已取消',
+  'Open result': '打开结果',
+  'Open input': '恢复输入',
+  'Delete task': '删除任务',
+  'Delete this task, its input and its result from the server?':
+    '从服务器删除这条任务及其输入和结果吗？',
+  'Open this task and replace the current photo and edits?': '打开这条任务并替换当前照片和修改吗？',
+  'Invalid task input.': '任务数据无效。',
+  'Task not found.': '找不到这条任务，可能已过期或被删除。',
+  'Cancel this task first.': '请先取消这条任务。',
+  'Could not process this task.': '无法处理这条任务，请检查服务器和可用磁盘空间。',
+  'Inpaint stopped before this edit finished. Open the input to try again.':
+    '生成完成前 Inpaint 已停止运行。可以恢复输入后重试。',
   'Quick tour': '新手引导',
   Skip: '跳过',
   Back: '上一步',

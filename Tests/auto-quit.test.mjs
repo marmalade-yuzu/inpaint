@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 function request(app, path = '/session') {
   const url = new URL(app.url);

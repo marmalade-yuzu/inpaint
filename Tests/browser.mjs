@@ -2,7 +2,7 @@ import { chromium } from '../.build/node_modules/playwright/index.mjs';
 import pngjs from '../.build/node_modules/pngjs/lib/png.js';
 const { PNG } = pngjs;
 import { readFileSync as read } from 'node:fs';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 import assert from 'node:assert/strict';
 function disk(fill, back) {
   const png = new PNG({ width: 512, height: 512 });

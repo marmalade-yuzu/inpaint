@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from '../.build/node_modules/playwright/index.mjs';
 import pngjs from '../.build/node_modules/pngjs/lib/png.js';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 const { PNG } = pngjs;
 const image = new PNG({ width: 512, height: 512 });

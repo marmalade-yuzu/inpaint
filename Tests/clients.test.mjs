@@ -4,6 +4,9 @@ import { clientEnv, windowsCommand, windowsDesktopCommands, providerClient } fro
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('find native Windows binaries or npm Codex without a shell or a relative path', () => {
   const dir = 'C:\\Users\\Test User\\AppData\\Roaming\\npm';
@@ -30,9 +33,11 @@ test(
   'macOS launcher receives only its URL, then stdin close stops the server',
   { timeout: 15000 },
   async (t) => {
+    const home = await mkdtemp(join(tmpdir(), 'inpaint-launcher-'));
+    t.after(() => rm(home, { recursive: true, force: true, maxRetries: 3 }));
     const proc = spawn(process.execPath, ['server.mjs', '--launcher'], {
       stdio: ['pipe', 'pipe', 'inherit'],
-      env: { ...process.env, HOME: process.cwd() },
+      env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, LOCALAPPDATA: home },
     });
     t.after(() => {
       if (proc.exitCode === null) proc.kill();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { editInputs } from '../codex.mjs';
 import { googlePrompt } from '../antigravity.mjs';
 import { presets } from '../web/presets.js';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 test('reference numbers stay attached to the right images after removing a reference', () => {
   const paths = ['photo.png', 'mask.png', 'reference-1.png', 'reference-3.png'];

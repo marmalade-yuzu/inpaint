@@ -98,8 +98,8 @@ internal static class Launcher {
             window.AutoScaleMode = AutoScaleMode.Dpi;
             window.AutoScaleDimensions = new SizeF(96, 96);
             var status = new Label { Left = 20, Top = 18, Width = 364, Height = 72,
-                Text = T("Save before closing the editor.\n\nInpaint quits 5 seconds after you close the last editor tab. Click Quit to stop it now.",
-                         "关闭编辑器前请先保存图片。\n\n关闭最后一个编辑器标签页 5 秒后，Inpaint 会自动退出。点“退出”可立即停止。") };
+                Text = T("Save before closing the editor. Tasks keep running.\n\nInpaint quits 5 seconds after the last tab closes and all tasks finish. Quit stops tasks immediately.",
+                         "关闭编辑器前请先保存图片。后台任务会继续运行。\n\n关闭最后一个标签页且所有任务结束 5 秒后，Inpaint 会自动退出。点“退出”可立即停止任务。") };
             var open = new Button { Left = 20, Top = 100, Width = 235, Height = 34,
                 Text = T("Open editor", "打开编辑器") };
             var quit = new Button { Left = 266, Top = 100, Width = 116, Height = 34,

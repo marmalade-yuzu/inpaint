@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtemp, mkdir, rm, writeFile, symlink, readFile, access } from 'node:fs/promises';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 import { googlePrompt, readGenerated, probe } from '../antigravity.mjs';
 import { pngHeader, withImages } from '../images.mjs';
 

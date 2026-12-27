@@ -96,6 +96,7 @@ try {
   for (const [file, marker] of [
     ['/presets.js', 'Makeup'],
     ['/tour.js', 'startTour'],
+    ['/tasks.js', 'setupTasks'],
     ['/language.js', '新手引导'],
   ]) {
     const response = await get(file);

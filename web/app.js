@@ -1,11 +1,13 @@
 import { presets, isGuided } from './presets.js';
 import { setupLanguage, t } from './language.js';
 import { startTour, refreshTour } from './tour.js';
+import { setupTasks } from './tasks.js';
 import { bindCanvas } from './input.js';
 import { cropBounds, prepareBlend, wholePhotoBlend } from './pixels.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
+  tasks: 'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1',
   up: 'M5 15l7-7 7 7',
   down: 'M5 9l7 7 7-7',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
@@ -20,7 +22,10 @@ const icons = {
   minus: 'M5 12h14',
   arrow: 'M3 12h18m-6-6 6 6-6 6',
 };
-for (const el of document.querySelectorAll('[data-icon]')) {
+for (const el of [
+  ...document.querySelectorAll('[data-icon]'),
+  ...$('jobTemplate').content.querySelectorAll('[data-icon]'),
+]) {
   el.innerHTML =
     '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
     icons[el.dataset.icon] +
@@ -31,6 +36,17 @@ const headers = { 'X-Inpaint': '1' };
 if (local) headers.authorization = 'Bearer ' + location.hash.slice(1);
 else if (sessionStorage.getItem('inpaint-session'))
   headers.authorization = 'Bearer ' + sessionStorage.getItem('inpaint-session');
+
+if (!local && location.protocol === 'http:') {
+  let key = localStorage.getItem('inpaint-library');
+  if (!key) {
+    key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('');
+    localStorage.setItem('inpaint-library', key);
+  }
+  headers['X-Inpaint-Library'] = key;
+}
 
 // Keep one connection per browser profile. Another tab takes over the lock
 // if the current one closes. A reload or Back navigation can reconnect.
@@ -82,7 +98,7 @@ let edits = [],
   result = null,
   showBefore = false,
   job = null,
-  name = '',
+  filename = '',
   saved = false;
 let zoom = 1,
   scale = 1,
@@ -295,6 +311,7 @@ $('pairForm').onsubmit = async (e) => {
     $('pairInput').value = '';
     $('pairError').textContent = pairError = '';
     $('pairing').close();
+    tasks.refresh();
     await connect();
     firstVisit();
   } catch (e) {
@@ -674,6 +691,9 @@ function controls() {
   $('apply').disabled = $('match').disabled = busy;
   if (!result) latest = null;
   $('loading').hidden = !busy;
+  $('background').hidden = !job?.id || job.finishing;
+  $('cancel').hidden = !job?.id || job.finishing;
+  $('cancel').disabled = !!job?.cancelling;
   $('before').classList.toggle('selected', showBefore);
   $('after').classList.toggle('selected', !showBefore);
   for (const id of ['size', 'brush', 'eraser']) $(id).disabled = locked;
@@ -1185,11 +1205,50 @@ function unsaved() {
   return result ? !saved : layers !== savedStack;
 }
 window.onbeforeunload = (e) => {
-  if (unsaved() || job) {
+  if (unsaved() || (job && !job.id)) {
     e.preventDefault();
     e.returnValue = true;
   }
 };
+function setPhoto(photo, fileName, input) {
+  const { width: w, height: h } = photo;
+  if (loaded || input) {
+    references = (input?.references ?? []).map((ref) => {
+      const { role, instruction } = ref;
+      const overrides = new Map();
+      if (instruction && ![presets[role].en, presets[role].zh].includes(instruction))
+        overrides.set(role, instruction);
+      return { ...ref, name: t('Reference {n}', ref.number), overrides };
+    });
+    displayReferences();
+  }
+  for (const c of [base, mask]) {
+    c.width = w;
+    c.height = h;
+  }
+  base.getContext('2d').drawImage(photo, 0, 0);
+  filename = fileName;
+  $('empty').hidden = true;
+  screen.hidden = $('zoom').hidden = false;
+  stage.classList.add('loaded');
+  $('filename').textContent = filename + '  ·  ' + w + ' × ' + h;
+  $('size').max = Math.max(100, Math.round(Math.max(w, h) * 0.6));
+  $('size').value = Math.max(3, Math.round(Math.max(w, h) / 22));
+  $('size').oninput();
+  $('edgeSize').value = Math.max(20, Math.round(Math.max(w, h) / 20));
+  loaded = true;
+  zoom = 1;
+  cx = cy = 0;
+  edits = input?.strokes ?? [];
+  future = [];
+  resetLayers();
+  saved = showBefore = false;
+  result = null;
+  $('prompt').value = input?.prompt ?? '';
+  message();
+  tool(false);
+  replay();
+}
 async function openPhoto(file) {
   if (!file || job || importing || stroke || edgeStroke) return;
   if (unsaved() && !confirm(t('Open another photo and discard unsaved edits?'))) return;
@@ -1197,38 +1256,11 @@ async function openPhoto(file) {
   controls();
   try {
     const photo = await readPhoto(file);
-    const { width: w, height: h } = photo;
-    if (loaded) {
-      references = [];
-      displayReferences();
+    try {
+      setPhoto(photo, file.name);
+    } finally {
+      photo.close();
     }
-    for (const c of [base, mask]) {
-      c.width = w;
-      c.height = h;
-    }
-    base.getContext('2d').drawImage(photo, 0, 0);
-    photo.close();
-    name = file.name.replace(/\.[^.]+$/, '');
-    $('empty').hidden = true;
-    screen.hidden = $('zoom').hidden = false;
-    stage.classList.add('loaded');
-    $('filename').textContent = file.name + '  ·  ' + w + ' × ' + h;
-    $('size').max = Math.max(100, Math.round(Math.max(w, h) * 0.6));
-    $('size').value = Math.max(3, Math.round(Math.max(w, h) / 22));
-    $('size').oninput();
-    $('edgeSize').value = Math.max(20, Math.round(Math.max(w, h) / 20));
-    loaded = true;
-    zoom = 1;
-    cx = cy = 0;
-    edits = [];
-    future = [];
-    resetLayers();
-    saved = showBefore = false;
-    result = null;
-    $('prompt').value = '';
-    message();
-    tool(false);
-    replay();
   } catch (e) {
     message(e.message);
   } finally {
@@ -1363,10 +1395,8 @@ function previewHint() {
   );
 }
 
-async function merge(blob, box, signal, whole) {
-  const patch = await createImageBitmap(blob);
+function merge(patch, box, whole) {
   try {
-    if (signal.aborted) return;
     const { x, y, w, h } = box;
     const out = canvas(base.width, base.height);
     const g = out.getContext('2d', { willReadFrequently: true });
@@ -1447,52 +1477,151 @@ $('previous').onchange = async (e) => {
     controls();
   }
 };
+function progress(text) {
+  $('progress').textContent = t((progressText = text));
+}
+
+function releaseEditor() {
+  job = null;
+  controls();
+  render();
+  tasks.draw();
+}
+
+const asset = async (path) => (await request(path, { signal: AbortSignal.timeout(120000) })).blob();
+async function openTask(task) {
+  if (job || importing || stroke || edgeStroke) return false;
+  if (
+    (unsaved() || edits.length || $('prompt').value || references.length) &&
+    !confirm(t('Open this task and replace the current photo and edits?'))
+  )
+    return false;
+  const path = '/jobs/' + task.id;
+  importing = true;
+  controls();
+  try {
+    const [input, photo, edited] = await Promise.all([
+      request(path + '/input', { signal: AbortSignal.timeout(120000) }).then((response) =>
+        response.json(),
+      ),
+      asset(path + '/base'),
+      task.status === 'completed' ? asset(path + '/result') : null,
+    ]);
+    const original = await readPhoto(photo);
+    try {
+      const patch = edited && (await createImageBitmap(edited));
+      if (provider.value !== input.provider) {
+        provider.value = input.provider;
+        provider.onchange();
+      }
+      setPhoto(original, input.filename, input);
+      if (patch) merge(patch, input.box, input.whole);
+    } finally {
+      original.close();
+    }
+    return true;
+  } finally {
+    importing = false;
+    controls();
+  }
+}
+
+async function followTask(list) {
+  if (!job?.id || job.finishing) return;
+  if (!list) return progress('Reconnecting…');
+  const current = list.find((task) => task.id === job.id);
+  if (current?.status === 'queued') return progress('Queued');
+  if (current?.status === 'running') return progress(current.progress || 'Running');
+  job.finishing = true;
+  controls();
+  try {
+    if (!current) message('Task not found.');
+    else if (current.status === 'failed') message(current.error);
+    else if (current.status === 'completed') {
+      progress('Loading…');
+      const patch = await createImageBitmap(await asset('/jobs/' + job.id + '/result'));
+      merge(patch, job.box, job.whole);
+      if (!document.hidden) tasks.seen(job.id);
+    }
+  } catch (e) {
+    message(e.message);
+  } finally {
+    releaseEditor();
+  }
+}
+
+const tasks = setupTasks({
+  request,
+  local,
+  open: openTask,
+  update: followTask,
+  canOpen: () => !job && !importing,
+});
+
 $('generate').onclick = async () => {
   const whole = !hasMask;
   const box = whole
     ? { x: 0, y: 0, w: mask.width, h: mask.height }
     : cropBounds(maskCtx.getImageData(0, 0, mask.width, mask.height).data, mask.width, mask.height);
-  if (!box) {
-    message('Paint over the part you want to change first.');
-    return;
-  }
+  if (!box) return message('Paint over the part you want to change first.');
   message();
-  job = new AbortController();
-  const { signal } = job;
-  $('progress').textContent = t((progressText = 'Preparing the crop'));
+  job = { box, whole };
+  progress('Submitting… Keep this tab open.');
   controls();
   render();
-  const timer = setInterval(async () => {
-    try {
-      const text = await (await request('/status', { signal })).text();
-      if (text) $('progress').textContent = t((progressText = text));
-    } catch {}
-  }, 1600);
   try {
-    const res = await request('/edit', {
-      method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        provider: provider.value,
-        photo: crop(base, box),
-        mask: crop(mask, box, whole),
-        references: references.map(referenceInput),
-        prompt: $('prompt').value,
-      }),
-    });
-    const blob = await res.blob();
-    await merge(blob, box, signal, whole);
-  } catch (e) {
-    if (!signal.aborted) message(e.message);
-  } finally {
-    clearInterval(timer);
-    job = null;
+    // Preserve the full-resolution composite and pressure-sensitive strokes
+    // on the Inpaint server. Only the normal crop is sent to the provider.
+    const input = {
+      provider: provider.value,
+      photo: crop(base, box),
+      mask: crop(mask, box, whole),
+      references: references.map(referenceInput),
+      prompt: $('prompt').value,
+      strokes: edits,
+      filename,
+      box,
+      whole,
+      notify: local && $('taskNotify').checked,
+      language: document.documentElement.lang,
+    };
+    const photo = await new Promise((resolve) => base.toBlob(resolve, 'image/png'));
+    if (!photo) throw Error('Could not export this photo.');
+    const form = new FormData();
+    form.set('edit', JSON.stringify(input));
+    form.set('base', photo, 'base.png');
+    const task = await (await request('/jobs', { method: 'POST', body: form })).json();
+    job.id = task.id;
+    progress(task.status === 'queued' ? 'Queued' : 'Running');
     controls();
-    render();
+    tasks.submitted(task);
+  } catch (e) {
+    message(
+      e instanceof TypeError
+        ? 'Submission unconfirmed. Check Tasks before trying again.'
+        : e.message,
+    );
+    releaseEditor();
+    tasks.refresh();
   }
 };
-$('cancel').onclick = () => job?.abort();
+$('background').onclick = () => {
+  releaseEditor();
+  tasks.notice('Running in background · View tasks');
+};
+$('cancel').onclick = async () => {
+  const target = job;
+  target.cancelling = true;
+  controls();
+  try {
+    await tasks.cancel(target.id);
+    tasks.refresh();
+  } catch (e) {
+    target.cancelling = false;
+    controls();
+    message(e.message);
+  }
+};
 $('save').onclick = () => {
   const exporting = result || base;
   const stack = layers;
@@ -1500,7 +1629,7 @@ $('save').onclick = () => {
     if (!blob) return message('Could not export this photo.');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = name + '-inpaint.png';
+    a.download = filename.replace(/\.[^.]+$/, '') + '-inpaint.png';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     if (exporting === result) saved = true;
@@ -1561,6 +1690,7 @@ window.onblur = () => {
 };
 $('tourButton').onclick = () => startTour();
 setupLanguage(() => {
+  tasks.language();
   message(errorText);
   $('pairError').textContent = t(pairError);
   $('progress').textContent = t(progressText);
@@ -1576,5 +1706,6 @@ function firstVisit() {
 }
 // A LAN session may need pairing before the first tour.
 const checking = connect();
+if (local || location.protocol === 'https:' || headers.authorization) tasks.refresh();
 if (local || location.protocol === 'https:') firstVisit();
 else checking.then(firstVisit);

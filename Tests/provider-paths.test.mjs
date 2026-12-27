@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { providerPaths } from '../provider-paths.mjs';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 
 test('custom helpers persist per provider, survive cancellation and fail closed if moved', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'inpaint 测试 '));

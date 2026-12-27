@@ -1,5 +1,5 @@
 import { chromium } from '../.build/node_modules/playwright/index.mjs';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 import assert from 'node:assert/strict';
 
 let edits = 0;

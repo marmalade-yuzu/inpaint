@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from '../.build/node_modules/playwright/index.mjs';
 import pngjs from '../.build/node_modules/pngjs/lib/png.js';
-import { start } from '../server.mjs';
+import { start } from './server.mjs';
 import { presets } from '../web/presets.js';
 
 const requests = [];

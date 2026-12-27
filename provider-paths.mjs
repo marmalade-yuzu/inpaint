@@ -83,7 +83,9 @@ function validate(name, file) {
   return file;
 }
 
-export function providerPaths(folder = join(root, 'Inpaint'), choose = pick) {
+export const appData = join(root, 'Inpaint');
+
+export function providerPaths(folder = appData, choose = pick) {
   const location = (name) => join(folder, executable(name) + '.json');
   function saved(name) {
     try {

@@ -1,11 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { accessPolicy, networkSettings, routeFor } from './network.mjs';
-import { paths } from './provider-paths.mjs';
+import { appData, paths } from './provider-paths.mjs';
+import { openJobs } from './jobs.mjs';
+import { notifyCompletion } from './notify.mjs';
 import { pngHeader } from './images.mjs';
 import { presets, isGuided } from './web/presets.js';
 import * as openai from './codex.mjs';
@@ -16,11 +20,17 @@ const files = {
   '/': 'index.html',
   '/style.css': 'style.css',
   '/app.js': 'app.js',
+  '/tasks.js': 'tasks.js',
   '/input.js': 'input.js',
   '/language.js': 'language.js',
   '/presets.js': 'presets.js',
   '/tour.js': 'tour.js',
   '/pixels.js': 'pixels.js',
+};
+const connecting = {
+  openai: 'Connecting to Codex',
+  google: 'Connecting to Antigravity',
+  grok: 'Connecting to Grok',
 };
 const types = {
   html: 'text/html',
@@ -29,7 +39,10 @@ const types = {
 };
 function decode(value) {
   if (typeof value !== 'string') throw Error('Expected a PNG image.');
-  const png = Buffer.from(value, 'base64');
+  return validatePNG(Buffer.from(value, 'base64'));
+}
+
+function validatePNG(png) {
   if (!png.subarray(0, 8).equals(pngHeader) || png.length < 24)
     throw new Error('Invalid PNG crop.');
   return png;
@@ -76,6 +89,94 @@ function decodeReferences(items = []) {
   });
 }
 
+function editInput(body, legacy = false) {
+  const references = decodeReferences(body.references);
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  if (!prompt && !references.some(isGuided))
+    throw Error('Describe the edit or choose a reference role.');
+  if (prompt.length > 1800) throw Error('Keep the description under 1,801 characters.');
+  let photo, mask;
+  try {
+    photo = decode(body.photo);
+    mask = decode(body.mask);
+  } catch (e) {
+    if (legacy) e.status = 500;
+    throw e;
+  }
+  if (!photo.subarray(16, 24).equals(mask.subarray(16, 24))) throw Error('Crop size mismatch.');
+  return { photo, mask, references, prompt };
+}
+
+function imageType(image) {
+  return image.subarray(0, 8).equals(pngHeader) ? 'image/png' : 'image/jpeg';
+}
+
+// Local and Tailscale logins have stable identities. A paired browser needs
+// both a current pairing and its own random key to recover past tasks.
+function taskOwner(route, req) {
+  if (route === 'local') return 'local';
+  const key =
+    route === 'tail'
+      ? req.headers['tailscale-user-login']
+      : req.headers['x-inpaint-library'] || req.headers.authorization;
+  return route + ':' + createHash('sha256').update(key).digest('hex');
+}
+
+async function taskUpload(req) {
+  const form = await new Response(req, {
+    headers: {
+      'Content-Type': req.headers['content-type'],
+    },
+  }).formData();
+  const base = form.get('base'),
+    json = form.get('edit');
+  if (
+    !(base instanceof File) ||
+    typeof json !== 'string' ||
+    Buffer.byteLength(json) > 48 * 1024 ** 2
+  )
+    throw Error('Use a smaller mask.');
+  const png = validatePNG(Buffer.from(await base.slice(0, 24).arrayBuffer()));
+  const width = png.readUInt32BE(16),
+    height = png.readUInt32BE(20);
+  const input = JSON.parse(json);
+  const { box, whole, filename, strokes } = input;
+  if (
+    !width ||
+    !height ||
+    width * height > 64e6 ||
+    Math.max(width, height) > 16384 ||
+    png.toString('ascii', 12, 16) !== 'IHDR' ||
+    typeof filename !== 'string' ||
+    filename.length > 512 ||
+    typeof whole !== 'boolean' ||
+    !box ||
+    ![box.x, box.y, box.w, box.h].every(Number.isSafeInteger) ||
+    box.x < 0 ||
+    box.y < 0 ||
+    box.w < 1 ||
+    box.h < 1 ||
+    box.x + box.w > width ||
+    box.y + box.h > height ||
+    (whole && (box.w !== width || box.h !== height)) ||
+    !Array.isArray(strokes) ||
+    !strokes.every(
+      (s) =>
+        typeof s?.erase === 'boolean' &&
+        Array.isArray(s.points) &&
+        s.points.every(
+          (point) =>
+            Array.isArray(point) &&
+            point.length === 3 &&
+            point.every(Number.isFinite) &&
+            point[2] > 0,
+        ),
+    )
+  )
+    throw Error('Invalid task input.');
+  return { base, input };
+}
+
 export async function start(
   backend = openai,
   config = {},
@@ -92,17 +193,34 @@ export async function start(
   let choosing = false;
   const token = randomBytes(32).toString('hex');
   let active = null,
-    progress = '';
+    progress = '',
+    legacyOwner;
+  let sessions = 0,
+    quitTimer,
+    watched = false,
+    uploads = 0;
+  const jobs = await openJobs(config.jobsDir ?? join(appData, 'tasks'), {
+    edit: (input, signal, onProgress) => {
+      onProgress(connecting[input.provider]);
+      return providers.get(input.provider).edit({ ...editInput(input), signal, onProgress });
+    },
+    notify: config.notify ?? notifyCompletion,
+    idle: scheduleQuit,
+  });
   const authorize = accessPolicy(config, token);
   const lifetime = new AbortController();
   const servers = [];
-  let sessions = 0,
-    quitTimer;
+  function scheduleQuit() {
+    clearTimeout(quitTimer);
+    if (watched && !sessions && !uploads && !jobs.isBusy() && !lifetime.signal.aborted)
+      quitTimer = setTimeout(close, config.autoQuitMs);
+  }
   function close() {
     if (lifetime.signal.aborted) return;
     clearTimeout(quitTimer);
     lifetime.abort();
     active?.abort();
+    jobs.close();
     for (const server of servers) {
       server.close();
       server.closeAllConnections();
@@ -137,10 +255,11 @@ export async function start(
       if (req.method === 'GET' && req.url === '/session') {
         if (route !== 'local' || !config.autoQuitMs) return reply(204, '');
         clearTimeout(quitTimer);
+        watched = true;
         sessions++;
         res.once('close', () => {
-          if (--sessions === 0 && !lifetime.signal.aborted)
-            quitTimer = setTimeout(close, config.autoQuitMs);
+          sessions--;
+          scheduleQuit();
         });
         res.writeHead(200, { 'Content-Type': 'text/plain', Connection: 'close' });
         res.write('open\n');
@@ -164,7 +283,7 @@ export async function start(
           );
         }
         if (req.method !== 'POST' || action === 'settings') return reply(405, 'Method not allowed');
-        if (active || choosing || checking.size)
+        if (active || uploads || jobs.isBusy() || choosing || checking.size)
           return reply(409, 'Wait for the current operation to finish.');
         choosing = true;
         try {
@@ -198,7 +317,83 @@ export async function start(
         }
         return reply(200, 'Connected');
       }
-      if (req.method === 'GET' && req.url === '/status') return reply(200, progress);
+      const owner = taskOwner(route, req);
+      const json = (status, data) => reply(status, JSON.stringify(data), 'application/json');
+      if (req.url === '/jobs' && req.method === 'GET') {
+        jobs.recover();
+        return json(200, jobs.list(owner));
+      }
+      if (req.url === '/jobs' && req.method === 'POST') {
+        if (choosing || active) return reply(409, 'Wait for the current operation to finish.');
+        // Multipart parsing buffers the original image. Bound both concurrent
+        // uploads and the number of outstanding provider requests.
+        if (uploads >= 2 || jobs.count() + uploads >= 8)
+          return reply(429, 'The queue is full. Try again shortly.');
+        const length = Number(req.headers['content-length']);
+        if (!Number.isSafeInteger(length) || length > 310 * 1024 ** 2)
+          return reply(413, 'Use a smaller mask.');
+        if (!req.headers['content-type']?.startsWith('multipart/form-data;'))
+          return reply(400, 'Invalid task input.');
+        clearTimeout(quitTimer);
+        uploads++;
+        try {
+          let upload;
+          try {
+            upload = await taskUpload(req);
+            if (!providers.has(upload.input.provider)) return reply(400, 'Unknown provider.');
+            upload.input.prompt = editInput(upload.input).prompt;
+          } catch (e) {
+            return reply(
+              400,
+              e instanceof SyntaxError || e instanceof TypeError
+                ? 'Invalid task input.'
+                : e.message,
+            );
+          }
+          const { base, input } = upload;
+          const language =
+            route === 'local' && input.notify === true
+              ? input.language === 'zh-CN'
+                ? 'zh-CN'
+                : 'en'
+              : null;
+          return json(202, await jobs.submit(owner, input, base, language));
+        } finally {
+          uploads--;
+          scheduleQuit();
+        }
+      }
+      const task = /^\/jobs\/([0-9a-f-]{36})(?:\/(base|input|result|cancel|seen))?$/.exec(req.url);
+      if (task) {
+        const [, id, action] = task;
+        const job = jobs.find(owner, id);
+        if (!job) return reply(404, 'Task not found.');
+        if (req.method === 'DELETE' && !action) {
+          if (!(await jobs.remove(owner, id))) return reply(409, 'Cancel this task first.');
+          return reply(204, '');
+        }
+        if (req.method === 'POST' && action === 'cancel') {
+          jobs.cancel(owner, id);
+          return json(200, jobs.find(owner, id));
+        }
+        if (req.method === 'POST' && action === 'seen') {
+          jobs.seen(owner, id);
+          return reply(204, '');
+        }
+        if (req.method !== 'GET') return reply(405, 'Method not allowed');
+        if (!action) return json(200, job);
+        if (action === 'result' && job.status === 'completed') {
+          const image = await readFile(jobs.path(id, action));
+          return reply(200, image, imageType(image));
+        }
+        if (action === 'base' || action === 'input') {
+          res.setHeader('Content-Type', action === 'base' ? 'image/png' : 'application/json');
+          return await pipeline(createReadStream(jobs.path(id, action)), res);
+        }
+        return reply(404, 'Not found');
+      }
+      if (req.method === 'GET' && req.url === '/status')
+        return reply(200, legacyOwner === owner ? progress : '');
       if (
         req.method !== 'POST' ||
         req.url !== '/edit' ||
@@ -213,51 +408,37 @@ export async function start(
       const body = JSON.parse(Buffer.concat(chunks));
       const name = body.provider === undefined ? 'openai' : body.provider;
       if (!providers.has(name)) return reply(400, 'Unknown provider.');
-      let references;
+      let input;
       try {
-        references = decodeReferences(body.references);
+        input = editInput(body, true);
       } catch (e) {
-        return reply(400, e.message);
+        return reply(e.status ?? 400, e.message);
       }
-      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-      if (!prompt && !references.some(isGuided))
-        return reply(400, 'Describe the edit or choose a reference role.');
-      if (prompt.length > 1800) return reply(400, 'Keep the description under 1,801 characters.');
-      const photo = decode(body.photo),
-        mask = decode(body.mask);
-      if (!photo.subarray(16, 24).equals(mask.subarray(16, 24)))
-        return reply(400, 'Crop size mismatch.');
-      // The local picker may have opened while this request was uploading.
+      // Preserve the synchronous API for existing clients.
       if (choosing) return reply(409, 'Wait for the current operation to finish.');
-      if (active) return reply(409, 'An edit is already in progress.');
+      if (active || uploads || jobs.isBusy()) return reply(409, 'An edit is already in progress.');
+      legacyOwner = owner;
       const controller = new AbortController();
       active = controller;
-      progress = {
-        openai: 'Connecting to Codex',
-        google: 'Connecting to Antigravity',
-        grok: 'Connecting to Grok',
-      }[name];
+      progress = connecting[name];
       res.on('close', () => {
         if (!res.writableEnded) controller.abort();
       });
       try {
         const image = await providers.get(name).edit({
-          photo,
-          mask,
-          references,
-          prompt,
+          ...input,
           signal: controller.signal,
           onProgress: (msg) => {
             progress = msg;
           },
         });
-        reply(200, image, image.subarray(0, 8).equals(pngHeader) ? 'image/png' : 'image/jpeg');
+        reply(200, image, imageType(image));
       } finally {
         active = null;
         progress = '';
       }
     } catch (e) {
-      reply(500, e.message);
+      reply(500, req.url.startsWith('/jobs') ? 'Could not process this task.' : e.message);
     }
   };
   async function listen(ip, port) {
@@ -266,7 +447,10 @@ export async function start(
     servers.push(server);
     return server.address().port;
   }
-  const port = await listen('127.0.0.1', config.port ?? 0);
+  const port = await listen('127.0.0.1', config.port ?? 0).catch((error) => {
+    close();
+    throw error;
+  });
   const base = 'http://127.0.0.1:' + port;
   for (const ip of config.lan ?? []) {
     try {
@@ -300,8 +484,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (autoQuit)
       console.log(
         chinese
-          ? '关闭最后一个编辑器标签页后，Inpaint 将在 5 秒后退出。'
-          : 'Inpaint quits 5 seconds after you close the last editor tab.',
+          ? '关闭最后一个编辑器标签页后，Inpaint 会等所有任务结束再过 5 秒退出。'
+          : 'After the last tab closes, Inpaint quits once all tasks have finished and 5 seconds have passed.',
       );
     console.log(
       chinese ? '请在浏览器中打开下方链接。请勿分享此链接。' : 'Private editor link (do not share)',
